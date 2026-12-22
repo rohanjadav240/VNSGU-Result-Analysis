@@ -1,0 +1,21 @@
+# Dependencies & build
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Student data (never commit or bundle)
+*.xlsx
+*.xls
+*.csv
+*.pdf
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
