@@ -30,4 +30,47 @@ describe('ranking', () => {
     expect(dsTop5.length).toBe(5);
     expect(dsTop5.every((r) => r.student.group === 'Data Science')).toBe(true);
   });
+
+  it('uses dense ranking (1, 1, 2) by SGPA so tied SGPA students share the same rank even with different totals', () => {
+    const mkStudent = (seatNo: string, name: string, sgpa: number, total: number) => ({
+      seatNo,
+      spId: seatNo,
+      name,
+      gender: 'Male',
+      group: 'Data Science',
+      batch: '2024-28',
+      examType: 'Whole',
+      result: 'PASS',
+      sgpaRaw: sgpa.toFixed(2),
+      sgpaNum: sgpa,
+      failedSubjectCountFromSgpa: null,
+      ordinance: '',
+      subjects: {} as never,
+      externalTotal: { raw: '200', num: 200, code: null },
+      internalTotal: { raw: String(total - 200), num: total - 200, code: null },
+      examTotal: { raw: String(total), num: total, code: null },
+      percentage: (total / 550) * 100,
+      semesters: [],
+      failedSubjectsRaw: '',
+      failedSubjects: [],
+      graceMarks: '',
+      pdfPage: '',
+    });
+
+    const ranked = rankPassedStudents([
+      mkStudent('1', 'Raj', 9.0, 500),
+      mkStudent('2', 'Jay', 9.0, 495),
+      mkStudent('3', 'Krisha', 8.8, 480),
+      mkStudent('4', 'Amit', 8.8, 475),
+      mkStudent('5', 'Neha', 8.5, 460),
+    ]);
+
+    expect(ranked.map((r) => [r.student.name, r.rank])).toEqual([
+      ['Raj', 1],
+      ['Jay', 1],
+      ['Krisha', 2],
+      ['Amit', 2],
+      ['Neha', 3],
+    ]);
+  });
 });

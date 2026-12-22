@@ -40,7 +40,9 @@ export default function App() {
   const pendingPreJumpFiltersRef = useRef<GlobalFilters | undefined>(undefined);
   const [selectedSeatNo, setSelectedSeatNo] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [showFilterBar, setShowFilterBar] = useState(true);
+  const [showFilterBar, setShowFilterBar] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+  );
   const [advFilterOpen, setAdvFilterOpen] = useState(false);
   const [drilldown, setDrilldown] = useState<DrilldownState | null>(null);
 
@@ -173,14 +175,14 @@ export default function App() {
           <AdvancedFilterPanel />
         )}
 
-        <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 lg:p-6">
+        <main className="mx-auto w-full max-w-[1600px] flex-1 p-2.5 sm:p-4 lg:p-6">
           {/* Contextual shortcut shown ONLY when navigating from inside one section to another */}
-          {originPage && originLabel && (
+          {originPage && originLabel && activePage !== 'charts' && (
             <div className="no-print mb-4">
               <button
                 type="button"
                 onClick={returnToOrigin}
-                className="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-900/60"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#a9ccf5] bg-[#bcdbfa]/55 px-3 py-1.5 text-xs font-semibold text-[#1e242b] transition-colors hover:bg-[#bcdbfa]/90 dark:border-sky-400/25 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/25"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Go to {originLabel}
@@ -237,7 +239,22 @@ export default function App() {
           )}
           {activePage === 'compare' && <ComparePage onNavigate={navigateFromSection} />}
           {activePage === 'charts' && (
-            <ChartsPage onNavigate={navigateFromSection} onOpenDrilldown={setDrilldown} />
+            <ChartsPage
+              onNavigate={navigateFromSection}
+              onOpenDrilldown={setDrilldown}
+              backControl={
+                originPage && originLabel ? (
+                  <button
+                    type="button"
+                    onClick={returnToOrigin}
+                    className="no-print inline-flex items-center gap-2 rounded-xl border border-[#a9ccf5] bg-[#bcdbfa]/55 px-3 py-1.5 text-xs font-semibold text-[#1e242b] transition-colors hover:bg-[#bcdbfa]/90 dark:border-sky-400/25 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/25"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    Go to {originLabel}
+                  </button>
+                ) : undefined
+              }
+            />
           )}
           {activePage === 'reports' && <ReportsPage onNavigate={navigateFromSection} />}
         </main>

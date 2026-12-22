@@ -151,7 +151,7 @@ export function UploadPage({ onNavigate }: { onNavigate: (page: AppPage) => void
 
       {/* Dropzone */}
       <Card
-        className={`relative border-2 border-dashed p-10 text-center transition-colors ${
+        className={`relative border-2 border-dashed p-5 text-center transition-colors sm:p-10 ${
           dragOver
             ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-950/30'
             : 'border-slate-300 hover:border-blue-400 dark:border-slate-700 dark:hover:border-blue-500'

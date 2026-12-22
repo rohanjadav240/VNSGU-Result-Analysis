@@ -587,7 +587,7 @@ export function StudentsPage({
               value={failedSubjectFilter}
               onChange={(e) => setFailedSubjectFilter(e.target.value)}
               aria-label="Filter by failed subject"
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs sm:w-auto dark:border-slate-700 dark:bg-slate-800"
             >
               <option value="">All Failed Subjects</option>
               {failedSubjectOptions.map((fs) => (
@@ -605,7 +605,7 @@ export function StudentsPage({
                 Columns ({table.getVisibleLeafColumns().length}/{columns.length})
               </Button>
               {colMenuOpen && (
-                <div className="absolute right-0 top-10 z-40 max-h-80 w-64 overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                <div className="fixed left-3 right-3 top-28 z-40 max-h-[60vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-10 sm:max-h-80 sm:w-64 dark:border-slate-700 dark:bg-slate-900">
                   <div className="mb-2 flex items-center justify-between border-b border-slate-200 pb-2 text-xs font-semibold dark:border-slate-700">
                     <span>Show / Hide Columns</span>
                     <button

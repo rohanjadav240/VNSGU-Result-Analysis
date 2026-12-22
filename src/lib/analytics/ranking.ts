@@ -10,7 +10,7 @@ export interface RankedStudent {
 }
 
 /**
- * Standard competition ranking (1, 2, 2, 4) for passed students only,
+ * Dense ranking (1, 1, 2, 3) for passed students only,
  * ordered by SGPA descending, then Exam Total descending.
  */
 export function rankPassedStudents(students: StudentRecord[], limit?: number): RankedStudent[] {
@@ -23,14 +23,16 @@ export function rankPassedStudents(students: StudentRecord[], limit?: number): R
     });
 
   const ranked: RankedStudent[] = [];
+  let currentRank = 0;
   for (let i = 0; i < passed.length; i++) {
     const s = passed[i];
     const score = s.sgpaNum ?? 0;
     const tie = s.examTotal.num ?? 0;
     const prev = ranked[i - 1];
-    const rank =
-      prev && prev.score === score && prev.tieBreaker === tie ? prev.rank : i + 1;
-    ranked.push({ rank, student: s, score, tieBreaker: tie });
+    if (!prev || prev.score !== score) {
+      currentRank += 1;
+    }
+    ranked.push({ rank: currentRank, student: s, score, tieBreaker: tie });
   }
 
   return limit !== undefined ? ranked.slice(0, limit) : ranked;
@@ -49,7 +51,7 @@ export function buildRankMap(students: StudentRecord[]): Map<string, number> {
 
 /**
  * Top students in a specific subject for a specific group (never mixes DS & General!).
- * Uses numeric total marks descending, then overall SGPA descending.
+ * Uses dense ranking (1, 1, 2, 3) by numeric total marks descending, then overall SGPA descending.
  */
 export function rankSubjectToppers(
   students: StudentRecord[],
@@ -58,9 +60,9 @@ export function rankSubjectToppers(
   limit = 10,
 ): RankedStudent[] {
   const eligible = students
-    .filter((s) => s.group === group && s.subjects[code].total.num !== null)
+    .filter((s) => s.group === group && s.subjects[code]?.total.num !== null && s.subjects[code]?.total.num !== undefined)
     .sort((a, b) => {
-      const tDiff = (b.subjects[code].total.num ?? -1) - (a.subjects[code].total.num ?? -1);
+      const tDiff = (b.subjects[code]?.total.num ?? -1) - (a.subjects[code]?.total.num ?? -1);
       if (tDiff !== 0) return tDiff;
       const gDiff = (b.sgpaNum ?? -1) - (a.sgpaNum ?? -1);
       if (gDiff !== 0) return gDiff;
@@ -68,13 +70,16 @@ export function rankSubjectToppers(
     });
 
   const ranked: RankedStudent[] = [];
+  let currentRank = 0;
   for (let i = 0; i < eligible.length; i++) {
     const s = eligible[i];
-    const score = s.subjects[code].total.num ?? 0;
+    const score = s.subjects[code]?.total.num ?? 0;
     const tie = s.examTotal.num ?? 0;
     const prev = ranked[i - 1];
-    const rank = prev && prev.score === score ? prev.rank : i + 1;
-    ranked.push({ rank, student: s, score, tieBreaker: tie });
+    if (!prev || prev.score !== score) {
+      currentRank += 1;
+    }
+    ranked.push({ rank: currentRank, student: s, score, tieBreaker: tie });
   }
 
   return ranked.slice(0, limit);

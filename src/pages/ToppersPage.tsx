@@ -82,9 +82,9 @@ export function ToppersPage({
 
   return (
     <div className="space-y-5">
-      <Card className="p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+      <Card className="p-3 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {(
               [
                 ['overall', 'Overall'],
@@ -96,7 +96,7 @@ export function ToppersPage({
               <button
                 key={id}
                 onClick={() => setMode(id)}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors sm:px-3 ${
                   mode === id
                     ? 'border-blue-600 bg-blue-600 text-white'
                     : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
@@ -106,7 +106,7 @@ export function ToppersPage({
               </button>
             ))}
 
-            <div className="ml-2 flex items-center gap-1.5 text-xs">
+            <div className="flex items-center gap-1.5 text-xs sm:ml-2">
               <span className="text-slate-500">Top N:</span>
               <input
                 type="number"

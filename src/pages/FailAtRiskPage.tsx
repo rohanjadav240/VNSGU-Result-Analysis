@@ -135,9 +135,10 @@ export function FailAtRiskPage({
             </div>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           <Button
             size="sm"
+            className="flex-1 sm:flex-none"
             onClick={() =>
               exportRiskExcel({ backlogs, failedSubjects, nearFail, falling }, filters)
             }
@@ -147,6 +148,7 @@ export function FailAtRiskPage({
           </Button>
           <Button
             size="sm"
+            className="flex-1 sm:flex-none"
             onClick={() =>
               exportRiskPdf({ backlogs, failedSubjects, nearFail, falling }, filters)
             }
@@ -158,7 +160,7 @@ export function FailAtRiskPage({
       </div>
 
       {/* Summary tiles */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         <Card className="p-4">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span>Backlog Students</span>

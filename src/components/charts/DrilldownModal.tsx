@@ -106,6 +106,8 @@ function exportDrilldownPdf(title: string, subtitle: string | undefined, rows: S
 
 type SortOption =
   | 'default'
+  | 'delta_desc'
+  | 'delta_asc'
   | 'sgpa_desc'
   | 'sgpa_lowest_passed'
   | 'sgpa_asc'
@@ -177,6 +179,12 @@ export function DrilldownModal({
       return true;
     });
 
+    if (sortBy === 'delta_desc') {
+      return [...filtered].sort((a, b) => (getSgpaDelta(b) ?? -999) - (getSgpaDelta(a) ?? -999));
+    }
+    if (sortBy === 'delta_asc') {
+      return [...filtered].sort((a, b) => (getSgpaDelta(a) ?? 999) - (getSgpaDelta(b) ?? 999));
+    }
     if (sortBy === 'sgpa_desc') {
       return [...filtered].sort((a, b) => {
         const aPass = a.result === 'PASS' && a.sgpaNum !== null ? 1 : 0;
@@ -203,6 +211,10 @@ export function DrilldownModal({
   }, [baseMatched, search, groupFilter, genderFilter, resultFilter, sortBy]);
 
   const hasLocalFilter = Boolean(search.trim() || groupFilter || genderFilter || resultFilter || sortBy !== 'default');
+  const showDeltaCol = useMemo(
+    () => matched.some((s) => getSgpaDelta(s) !== null),
+    [matched],
+  );
   const showGraceCols = useMemo(
     () => matched.some((s) => s.graceMarks.trim() !== '' || s.ordinance.trim() !== ''),
     [matched],
@@ -221,8 +233,8 @@ export function DrilldownModal({
       maxWidth="max-w-5xl"
     >
       {baseMatched.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[190px] flex-1">
+        <div className="mb-3 flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div className="relative w-full min-w-0 sm:w-auto sm:min-w-[190px] sm:flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
             <input
               type="text"
@@ -288,6 +300,8 @@ export function DrilldownModal({
             className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           >
             <option value="default">Sort: Default</option>
+            {showDeltaCol && <option value="delta_desc">SGPA Δ: Biggest Gain First</option>}
+            {showDeltaCol && <option value="delta_asc">SGPA Δ: Biggest Drop First</option>}
             <option value="sgpa_desc">Highest Top (SGPA High → Low)</option>
             <option value="sgpa_lowest_passed">Lowest Top (Passed Only)</option>
             <option value="sgpa_asc">SGPA: Low → High (All)</option>
@@ -316,7 +330,7 @@ export function DrilldownModal({
             type="button"
             disabled={matched.length === 0}
             onClick={() => exportDrilldownCsv(drilldown?.title ?? 'students', matched)}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            className="inline-flex items-center gap-1 rounded-xl border border-[#d7ddd0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1e242b] hover:bg-[#eaeee6] disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             <Download className="h-3.5 w-3.5" />
             CSV
@@ -332,7 +346,7 @@ export function DrilldownModal({
                 matched,
               )
             }
-            className="inline-flex items-center gap-1 rounded-lg border border-blue-600 bg-blue-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-xl border border-transparent bg-[#1e242b] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#2c343e] disabled:opacity-50 dark:border-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700"
           >
             <FileText className="h-3.5 w-3.5" />
             PDF
@@ -343,35 +357,38 @@ export function DrilldownModal({
       {matched.length === 0 ? (
         <p className="py-8 text-center text-sm text-slate-500">No students match this selection.</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto rounded-2xl border border-[#dfe5d9] bg-white/70 dark:rounded-lg dark:border-slate-700 dark:bg-transparent">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 uppercase text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+            <thead className="bg-[#eaeee6] uppercase text-[#5c6670] dark:bg-slate-800 dark:text-slate-400">
               <tr>
-                <th className="px-3 py-2">Seat No</th>
-                <th className="px-3 py-2">SP ID</th>
-                <th className="px-3 py-2">Student Name</th>
-                <th className="px-3 py-2">Group</th>
-                <th className="px-3 py-2">Gender</th>
-                <th className="px-3 py-2 text-right">SGPA</th>
-                <th className="px-3 py-2 text-right">Total</th>
-                <th className="px-3 py-2 text-right">%</th>
-                <th className="px-3 py-2 text-center">Result</th>
-                {showGraceCols && <th className="px-3 py-2">Grace / Ordinance</th>}
+                <th className="whitespace-nowrap px-3 py-2.5">Seat No</th>
+                <th className="whitespace-nowrap px-3 py-2.5">SP ID</th>
+                <th className="whitespace-nowrap px-3 py-2.5">Student Name</th>
+                <th className="whitespace-nowrap px-3 py-2.5">Group</th>
+                <th className="whitespace-nowrap px-3 py-2.5">Gender</th>
+                <th className="whitespace-nowrap px-3 py-2.5 text-right">SGPA</th>
+                {showDeltaCol && <th className="whitespace-nowrap px-3 py-2.5 text-right">SGPA Δ</th>}
+                <th className="whitespace-nowrap px-3 py-2.5 text-right">Total</th>
+                <th className="whitespace-nowrap px-3 py-2.5 text-right">%</th>
+                <th className="whitespace-nowrap px-3 py-2.5 text-center">Result</th>
+                {showGraceCols && <th className="whitespace-nowrap px-3 py-2.5">Grace / Ordinance</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {matched.map((s) => (
+            <tbody className="divide-y divide-[#e6ebe0] dark:divide-slate-800">
+              {matched.map((s) => {
+                const delta = getSgpaDelta(s);
+                return (
                 <tr
                   key={s.seatNo}
                   onClick={() => {
                     onClose();
                     onViewStudent(s.seatNo);
                   }}
-                  className="cursor-pointer hover:bg-blue-50/60 dark:hover:bg-slate-800/60"
+                  className="cursor-pointer hover:bg-[#bcdbfa]/30 dark:hover:bg-slate-800/60"
                 >
                   <td className="px-3 py-2 font-mono">{s.seatNo}</td>
-                  <td className="px-3 py-2 font-mono text-slate-500">{s.spId}</td>
-                  <td className="px-3 py-2 font-medium text-blue-700 dark:text-blue-400">
+                  <td className="px-3 py-2 font-mono text-[#5c6670] dark:text-slate-500">{s.spId}</td>
+                  <td className="px-3 py-2 font-semibold text-[#5880da] dark:text-blue-400">
                     {s.name}
                   </td>
                   <td className="px-3 py-2">
@@ -381,6 +398,23 @@ export function DrilldownModal({
                   <td className="px-3 py-2 text-right font-semibold tabular-nums">
                     {s.sgpaRaw || '—'}
                   </td>
+                  {showDeltaCol && (
+                    <td className="px-3 py-2 text-right font-bold tabular-nums whitespace-nowrap">
+                      {delta === null ? (
+                        <span className="font-normal text-slate-400">—</span>
+                      ) : delta > 0 ? (
+                        <span className="text-emerald-700 dark:text-emerald-400">
+                          +{delta.toFixed(2)}
+                        </span>
+                      ) : delta < 0 ? (
+                        <span className="text-red-600 dark:text-rose-400">
+                          {delta.toFixed(2)}
+                        </span>
+                      ) : (
+                        <span className="text-slate-500">0.00</span>
+                      )}
+                    </td>
+                  )}
                   <td className="px-3 py-2 text-right tabular-nums">{s.examTotal.raw || '—'}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{formatPercent(s.percentage)}</td>
                   <td className="px-3 py-2 text-center">
@@ -407,7 +441,8 @@ export function DrilldownModal({
                     </td>
                   )}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

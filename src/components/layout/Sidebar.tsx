@@ -43,16 +43,16 @@ export function Sidebar({
 }) {
   const navContent = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-4 dark:border-slate-800">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
+      <div className="flex items-center justify-between px-5 py-5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1e242b] text-white shadow-sm dark:bg-blue-600">
             <GraduationCap className="h-5 w-5" />
           </div>
           <div>
-            <div className="text-sm font-bold leading-tight text-slate-900 dark:text-slate-100">
+            <div className="text-base font-bold leading-tight tracking-tight text-[#1e242b] dark:text-slate-100">
               Result Analyzer
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="text-[11px] font-medium text-[#5c6670] dark:text-slate-400">
               100% Client-Side
             </div>
           </div>
@@ -60,13 +60,13 @@ export function Sidebar({
         <button
           onClick={onCloseMobile}
           aria-label="Close navigation menu"
-          className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 lg:hidden dark:hover:bg-slate-800"
+          className="rounded-lg p-1 text-slate-500 hover:bg-[#eaeee6] lg:hidden dark:hover:bg-slate-800"
         >
           <X className="h-5 w-5" />
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Main navigation">
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2" aria-label="Main navigation">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const active = activePage === id;
           const locked = !hasData && id !== 'upload';
@@ -78,31 +78,27 @@ export function Sidebar({
                 onCloseMobile();
               }}
               aria-current={active ? 'page' : undefined}
-              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/40 ${
+              className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm transition-all focus:outline-none focus:ring-2 focus:ring-[#5880da]/35 ${
                 active
-                  ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
+                  ? 'bg-[#eaeee6] font-bold text-[#1e242b] dark:bg-sky-500/20 dark:text-sky-200 dark:ring-1 dark:ring-sky-400/25'
                   : locked
-                    ? 'text-slate-400 hover:bg-slate-50 dark:text-slate-600 dark:hover:bg-slate-800/40'
-                    : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                    ? 'font-medium text-slate-400 hover:bg-[#eaeee6]/50 dark:text-slate-600 dark:hover:bg-white/5'
+                    : 'font-medium text-[#5c6670] hover:bg-[#eaeee6]/70 hover:text-[#1e242b] dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white'
               }`}
             >
-              <Icon className="h-4 w-4 shrink-0" />
+              <Icon className="h-[18px] w-[18px] shrink-0" />
               <span className="truncate">{label}</span>
             </button>
           );
         })}
       </nav>
-
-      <div className="border-t border-slate-200 px-4 py-3 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
-        Student data never leaves your browser.
-      </div>
     </div>
   );
 
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="no-print sticky top-0 hidden h-screen w-60 shrink-0 border-r border-slate-200 bg-white lg:block dark:border-slate-800 dark:bg-slate-900">
+      <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 border-r border-white/70 bg-[#f7f9f5]/75 backdrop-blur-xl lg:block dark:border-white/10 dark:bg-slate-900/60">
         {navContent}
       </aside>
 
@@ -113,7 +109,7 @@ export function Sidebar({
             className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"
             onClick={onCloseMobile}
           />
-          <aside className="relative z-10 w-64 max-w-[80vw] border-r border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+          <aside className="relative z-10 w-64 max-w-[80vw] border-r border-white/70 bg-[#f7f9f5]/90 shadow-xl backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/85">
             {navContent}
           </aside>
         </div>

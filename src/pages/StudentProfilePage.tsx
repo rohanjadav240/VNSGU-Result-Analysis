@@ -166,13 +166,14 @@ export function StudentProfilePage({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button size="sm" onClick={() => window.print()}>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
+          <Button size="sm" className="flex-1 sm:flex-none" onClick={() => window.print()}>
             <Printer className="h-3.5 w-3.5" />
             Print Report Card
           </Button>
           <Button
             size="sm"
+            className="flex-1 sm:flex-none"
             variant="primary"
             onClick={() =>
               exportSingleReportCardPdf(student, {

@@ -94,9 +94,9 @@ export function DashboardPage({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Primary KPI Grid (all 9 required cards — every card clickable) */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
         <KpiCard
           label="Total Students"
           value={String(stats.total)}
@@ -114,7 +114,6 @@ export function DashboardPage({
         <KpiCard
           label="Passed"
           value={String(stats.passCount)}
-          sub={formatPercent(stats.passPercentage)}
           icon={CheckCircle2}
           iconClass="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
           valueClass="text-emerald-700 dark:text-emerald-400"
@@ -130,7 +129,6 @@ export function DashboardPage({
         <KpiCard
           label="Failed"
           value={String(stats.failCount)}
-          sub={formatPercent(stats.total > 0 ? (stats.failCount / stats.total) * 100 : 0)}
           icon={XCircle}
           iconClass="bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300"
           valueClass="text-red-700 dark:text-red-400"
@@ -176,7 +174,6 @@ export function DashboardPage({
         <KpiCard
           label="Pass %"
           value={formatPercent(stats.passPercentage)}
-          sub="PASS / selected students"
           icon={Percent}
           iconClass="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
           hint="Open Charts"
@@ -215,11 +212,11 @@ export function DashboardPage({
           }}
         />
 
-        {/* Topper Card spans 2 cols on xl — entire card clickable */}
+        {/* Topper Card spans 2 cols on phone & xl — entire card clickable (LeadNest sky-blue spotlight) */}
         <Card
-          className={`flex flex-col justify-between p-4 transition-all xl:col-span-2 ${
+          className={`col-span-2 flex flex-col justify-between border-[#a9ccf5] bg-[#bcdbfa] p-3.5 transition-all sm:p-4 lg:col-span-1 xl:col-span-2 dark:border-slate-700/80 dark:bg-slate-900 ${
             stats.topper
-              ? 'cursor-pointer hover:border-blue-400 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500/40 dark:hover:border-blue-500'
+              ? 'cursor-pointer hover:border-[#5880da] hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#5880da]/40 dark:hover:border-blue-500'
               : ''
           }`}
         >
@@ -243,25 +240,25 @@ export function DashboardPage({
           >
             <div className="flex items-start justify-between">
               <div>
-                <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                <div className="inline-flex items-center rounded-full bg-[#1e242b] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white dark:bg-slate-800 dark:text-slate-300">
                   Overall Topper
                 </div>
                 {stats.topper ? (
                   <>
-                    <div className="mt-1 text-base font-bold text-slate-900 dark:text-slate-100">
+                    <div className="mt-2 text-lg font-bold tracking-tight text-[#1e242b] dark:text-slate-100">
                       {stats.topper.name}
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[#1e242b]/80 dark:text-slate-300">
                       <span>Seat: <strong>{stats.topper.seatNo}</strong></span>
                       <span>·</span>
-                      <span>SGPA: <strong className="text-emerald-600 dark:text-emerald-400">{stats.topper.sgpaRaw}</strong></span>
+                      <span>SGPA: <strong className="rounded-full bg-[#c9f17e] px-2 py-0.5 text-[#1e242b] dark:bg-transparent dark:px-0 dark:text-emerald-400">{stats.topper.sgpaRaw}</strong></span>
                       <span>·</span>
                       <span>Total: <strong>{stats.topper.examTotal.raw}/550</strong></span>
                       <GroupBadge group={stats.topper.group} />
                     </div>
                   </>
                 ) : (
-                  <div className="mt-1 text-sm text-slate-500">No passed students in selection</div>
+                  <div className="mt-1 text-sm text-[#1e242b]/70 dark:text-slate-500">No passed students in selection</div>
                 )}
               </div>
               <div className="rounded-xl bg-amber-100 p-2.5 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">

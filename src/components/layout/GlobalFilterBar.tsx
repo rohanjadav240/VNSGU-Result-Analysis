@@ -16,8 +16,8 @@ function ChipGroup({
 }) {
   if (options.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+    <div className="flex flex-wrap items-center gap-1">
+      <span className="mr-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
         {label}:
       </span>
       {options.map((opt) => {
@@ -28,10 +28,10 @@ function ChipGroup({
             type="button"
             onClick={() => onToggle(opt)}
             aria-pressed={active}
-            className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors ${
+            className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
               active
-                ? 'border-blue-600 bg-blue-600 text-white'
-                : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                ? 'border-[#1e242b] bg-[#1e242b] text-white dark:border-blue-600 dark:bg-blue-600'
+                : 'border-[#d7ddd0] bg-[#f7f9f5] text-[#5c6670] hover:bg-[#e2e7dc] hover:text-[#1e242b] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
             }`}
           >
             {opt}
@@ -73,10 +73,10 @@ export function GlobalFilterBar({
     (filters.gradeFilter.length > 0 ? 1 : 0);
 
   return (
-    <div className="no-print border-b border-slate-200 bg-slate-50/95 px-4 py-2.5 backdrop-blur-md lg:px-6 dark:border-slate-800 dark:bg-slate-900/95">
+    <div className="no-print border-b border-white/60 bg-[#eaeee6]/70 px-2.5 py-2 backdrop-blur-xl sm:px-3 lg:px-5 dark:border-white/10 dark:bg-slate-900/50">
       {/* Row 1: Quick multi-select chips + Advanced / Reset pinned right */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-x-2.5">
           <ChipGroup
             label="Group"
             options={availableGroups}
@@ -110,12 +110,12 @@ export function GlobalFilterBar({
           )}
         </div>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {activeCount > 0 && (
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex h-7 items-center gap-1 rounded-md border border-red-200/80 bg-red-50/60 px-2 text-[11px] font-medium text-red-600 transition-colors hover:bg-red-100/70 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-400 dark:hover:bg-red-950/60"
+              className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-red-200/80 bg-red-50/60 px-2 text-[11px] font-medium text-red-600 transition-colors hover:bg-red-100/70 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-400 dark:hover:bg-red-950/60"
             >
               <RotateCcw className="h-3 w-3" />
               Reset ({activeCount})
@@ -125,20 +125,20 @@ export function GlobalFilterBar({
           <button
             type="button"
             onClick={onToggleAdv}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${
+            className={`inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[11px] font-semibold transition-colors ${
               advOpen || advCount > 0
-                ? 'border-indigo-400 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300'
-                : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                ? 'border-[#1e242b] bg-[#1e242b] text-white dark:border-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300'
+                : 'border-[#d7ddd0] bg-[#f7f9f5] text-[#1e242b] hover:bg-[#e2e7dc] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
             }`}
           >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <SlidersHorizontal className="h-3 w-3" />
             Advanced
             {advCount > 0 && (
-              <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+              <span className="rounded-full bg-[#c9f17e] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#1e242b] dark:bg-indigo-600 dark:text-white">
                 {advCount}
               </span>
             )}
-            {advOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            {advOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
           </button>
         </div>
       </div>

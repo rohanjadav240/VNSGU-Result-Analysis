@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Download, FileText, Sparkles } from 'lucide-react';
 import { getDatasetSubjectCodes, type SubjectCode } from '../types/student';
 import { GRADE_ORDER, getSubjectName } from '../types/schema';
 import { formatActiveFilters, type AppPage, type DrilldownState } from '../types/filters';
 import { useFilters } from '../context/FilterContext';
+import { useTheme } from '../context/ThemeContext';
 import { computeAllSubjectStats } from '../lib/analytics/subjectStats';
 import { computeOverviewStats, mean, pearsonCorrelation } from '../lib/analytics/stats';
 import { getSgpaDelta } from '../lib/analytics/derivedColumns';
@@ -57,11 +58,60 @@ const SGPA_BINS = [
 export function ChartsPage({
   onNavigate,
   onOpenDrilldown,
+  backControl,
 }: {
   onNavigate: (page: AppPage) => void;
   onOpenDrilldown: (drilldown: DrilldownState) => void;
+  backControl?: React.ReactNode;
 }) {
   const { filteredStudents, filteredGroups, filters, pageState } = useFilters();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
+
+  // Harmonized LeadNest light palette vs luminous glass-ready dark palette
+  const P = useMemo(
+    () =>
+      isDark
+        ? {
+            pass: '#34d399', // Luminous mint emerald
+            fail: '#fb7185', // Soft glowing coral rose
+            warn: '#fbbf24', // Warm gold amber
+            warnAlt: '#f59e0b',
+            orange: '#fb923c',
+            primary: '#60a5fa', // Crisp electric sky blue
+            secondary: '#818cf8', // Soft luminous indigo
+            accent: '#a78bfa', // Pastel violet
+            cyan: '#38bdf8', // Bright cyan
+            sky: '#7dd3fc',
+            skyBorder: '#38bdf8',
+            muted: '#64748b',
+            neutralMid: '#1e293b',
+            heatLow: '#fb7185',
+            heatHigh: '#60a5fa',
+            series: ['#60a5fa', '#34d399', '#a78bfa', '#fbbf24', '#38bdf8', '#fb7185', '#818cf8'],
+            pieBorder: '#0f172a',
+          }
+        : {
+            pass: '#b6e865', // LeadNest lime (#C9F17E tuned for crisp contrast)
+            fail: '#ec6b68', // Soft coral red that pairs with sage/blue/lime
+            warn: '#f5d64e', // LeadNest warm yellow
+            warnAlt: '#e6bf32',
+            orange: '#f29f4b',
+            primary: '#5880da', // LeadNest signature blue
+            secondary: '#1e242b', // LeadNest charcoal ink
+            accent: '#8bbff5', // LeadNest periwinkle sky
+            cyan: '#7b9de6', // Soft periwinkle blue
+            sky: '#bcdbfa', // Exact LeadNest sky blue
+            skyBorder: '#5880da',
+            muted: '#a2adb8',
+            neutralMid: '#f7f9f5', // Exact LeadNest card white
+            heatLow: '#ec6b68',
+            heatHigh: '#5880da',
+            series: ['#5880da', '#b6e865', '#92c3f7', '#1e242b', '#f5d64e', '#7b9de6', '#ec6b68'],
+            pieBorder: '#f7f9f5',
+          },
+    [isDark],
+  );
   const subjectGroup = pageState.chartsSubjectGroup;
   const effectiveGroup = filteredGroups.includes(subjectGroup)
     ? subjectGroup
@@ -105,10 +155,10 @@ export function ChartsPage({
   const resultDonut = useMemo(() => {
     const ov = computeOverviewStats(filteredStudents);
     const data = [
-      { name: 'PASS', value: ov.passCount, itemStyle: { color: '#16a34a' } },
-      { name: 'FAIL', value: ov.failCount, itemStyle: { color: '#dc2626' } },
-      { name: 'ABSENT', value: ov.absentCount, itemStyle: { color: '#d97706' } },
-      { name: 'WITHDRAWN', value: ov.withdrawnCount, itemStyle: { color: '#f59e0b' } },
+      { name: 'PASS', value: ov.passCount, itemStyle: { color: P.pass } },
+      { name: 'FAIL', value: ov.failCount, itemStyle: { color: P.fail } },
+      { name: 'ABSENT', value: ov.absentCount, itemStyle: { color: P.warnAlt } },
+      { name: 'WITHDRAWN', value: ov.withdrawnCount, itemStyle: { color: P.warn } },
     ].filter((d) => d.value > 0);
     return {
       option: {
@@ -119,7 +169,7 @@ export function ChartsPage({
             type: 'pie',
             radius: ['45%', '72%'],
             center: ['50%', '45%'],
-            itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 },
+            itemStyle: { borderRadius: 6, borderColor: P.pieBorder, borderWidth: 2 },
             label: { formatter: '{b}\n{c}' },
             data,
           },
@@ -132,7 +182,7 @@ export function ChartsPage({
         onOpenDrilldown({ title: `Result: ${p.name}`, seatNos: seats });
       },
     };
-  }, [filteredStudents, onOpenDrilldown]);
+  }, [filteredStudents, onOpenDrilldown, P]);
 
   // 2. SGPA Histogram
   const sgpaHist = useMemo(() => {
@@ -151,7 +201,7 @@ export function ChartsPage({
             name: 'Students',
             type: 'bar',
             data: counts,
-            itemStyle: { color: '#2563eb', borderRadius: [5, 5, 0, 0] },
+            itemStyle: { color: P.primary, borderRadius: [6, 6, 0, 0] },
           },
         ],
       },
@@ -165,7 +215,7 @@ export function ChartsPage({
         onOpenDrilldown({ title: `SGPA Range: ${bin.label}`, seatNos: seats });
       },
     };
-  }, [filteredStudents, onOpenDrilldown]);
+  }, [filteredStudents, onOpenDrilldown, P]);
 
   // 3. Grade Distribution Stacked Bar
   const gradeBar = useMemo(() => {
@@ -202,7 +252,7 @@ export function ChartsPage({
         });
       },
     };
-  }, [subjectStats, groupStudents, effectiveGroup, onOpenDrilldown]);
+  }, [subjectStats, groupStudents, effectiveGroup, onOpenDrilldown, P]);
 
   // 4. Subject Pass % Bar
   const subjPassBar = useMemo(
@@ -217,7 +267,7 @@ export function ChartsPage({
             name: 'Pass %',
             type: 'bar',
             data: subjectStats.map((s) => Number(s.passPercentage.toFixed(2))),
-            itemStyle: { color: '#16a34a', borderRadius: [5, 5, 0, 0] },
+            itemStyle: { color: P.pass, borderRadius: [6, 6, 0, 0] },
           },
         ],
       },
@@ -253,13 +303,13 @@ export function ChartsPage({
             data: subjectStats.map((s) =>
               s.avgPercentage !== null ? Number(s.avgPercentage.toFixed(2)) : 0,
             ),
-            itemStyle: { color: '#6366f1', borderRadius: [5, 5, 0, 0] },
+            itemStyle: { color: P.accent, borderRadius: [6, 6, 0, 0] },
           },
         ],
       },
       insight: insightSubjectAvg(subjectStats),
     }),
-    [subjectStats],
+    [subjectStats, P],
   );
 
   // 6. Internal vs External Scatter
@@ -303,8 +353,8 @@ export function ChartsPage({
           max: 275,
         },
         series: [
-          { name: 'PASS', type: 'scatter', data: passPts, symbolSize: 7, itemStyle: { color: '#16a34a99' } },
-          { name: 'FAIL/Other', type: 'scatter', data: failPts, symbolSize: 8, itemStyle: { color: '#dc2626cc' } },
+          { name: 'PASS', type: 'scatter', data: passPts, symbolSize: 7, itemStyle: { color: isDark ? '#16a34a99' : '#5880dacc' } },
+          { name: 'FAIL/Other', type: 'scatter', data: failPts, symbolSize: 8, itemStyle: { color: isDark ? '#dc2626cc' : '#ec6b68dd' } },
         ],
       },
       insight: insightInternalVsExternal(filteredStudents),
@@ -314,7 +364,7 @@ export function ChartsPage({
         }
       },
     };
-  }, [filteredStudents, onOpenDrilldown]);
+  }, [filteredStudents, onOpenDrilldown, P]);
 
   // 7. Theory vs Practical Bar
   const thPrBar = useMemo(() => {
@@ -331,13 +381,13 @@ export function ChartsPage({
             name: 'Avg Theory',
             type: 'bar',
             data: thpr.map((s) => (s.avgTh !== null ? Number(s.avgTh.toFixed(1)) : 0)),
-            itemStyle: { color: '#3b82f6', borderRadius: [4, 4, 0, 0] },
+            itemStyle: { color: P.primary, borderRadius: [5, 5, 0, 0] },
           },
           {
             name: 'Avg Practical',
             type: 'bar',
             data: thpr.map((s) => (s.avgPr !== null ? Number(s.avgPr.toFixed(1)) : 0)),
-            itemStyle: { color: '#f59e0b', borderRadius: [4, 4, 0, 0] },
+            itemStyle: { color: P.pass, borderRadius: [5, 5, 0, 0] },
           },
         ],
       },
@@ -358,13 +408,13 @@ export function ChartsPage({
             name: 'Marks %',
             type: 'boxplot',
             data: subjectStats.map((s) => s.fiveNumPct?.map((v) => Number(v.toFixed(1))) ?? [0, 0, 0, 0, 0]),
-            itemStyle: { color: '#93c5fd', borderColor: '#1d4ed8' },
+            itemStyle: { color: P.sky, borderColor: P.skyBorder },
           },
         ],
       },
       insight: insightBoxplot(subjectStats),
     }),
-    [subjectStats],
+    [subjectStats, P],
   );
 
   // 9. Semester SGPA Trend Line
@@ -394,14 +444,15 @@ export function ChartsPage({
             smooth: true,
             symbolSize: 8,
             data: avgs,
-            itemStyle: { color: '#8b5cf6' },
+            itemStyle: { color: P.primary },
             lineStyle: { width: 3 },
+            areaStyle: isDark ? undefined : { color: '#bcdbfa66' },
           },
         ],
       },
       insight: insightSemesterTrend(filteredStudents),
     };
-  }, [filteredStudents]);
+  }, [filteredStudents, P]);
 
   // 10. Group Comparison
   const groupCmp = useMemo(() => {
@@ -420,8 +471,8 @@ export function ChartsPage({
         xAxis: { type: 'category', data: groups },
         yAxis: { type: 'value', max: 100 },
         series: [
-          { name: 'Pass %', type: 'bar', data: passRates, itemStyle: { color: '#16a34a', borderRadius: [4, 4, 0, 0] } },
-          { name: 'Avg SGPA (×10)', type: 'bar', data: avgSgpas, itemStyle: { color: '#2563eb', borderRadius: [4, 4, 0, 0] } },
+          { name: 'Pass %', type: 'bar', data: passRates, itemStyle: { color: P.pass, borderRadius: [5, 5, 0, 0] } },
+          { name: 'Avg SGPA (×10)', type: 'bar', data: avgSgpas, itemStyle: { color: P.primary, borderRadius: [5, 5, 0, 0] } },
         ],
       },
       insight: insightGroupComparison(filteredStudents),
@@ -431,7 +482,7 @@ export function ChartsPage({
         onOpenDrilldown({ title: `Group: ${p.name}`, seatNos: seats });
       },
     };
-  }, [filteredStudents, onOpenDrilldown]);
+  }, [filteredStudents, onOpenDrilldown, P]);
 
   // 11. Gender Comparison
   const genderCmp = useMemo(() => {
@@ -450,8 +501,8 @@ export function ChartsPage({
         xAxis: { type: 'category', data: genders },
         yAxis: { type: 'value', max: 100 },
         series: [
-          { name: 'Pass %', type: 'bar', data: passRates, itemStyle: { color: '#16a34a', borderRadius: [4, 4, 0, 0] } },
-          { name: 'Avg SGPA (×10)', type: 'bar', data: avgSgpas, itemStyle: { color: '#06b6d4', borderRadius: [4, 4, 0, 0] } },
+          { name: 'Pass %', type: 'bar', data: passRates, itemStyle: { color: P.pass, borderRadius: [5, 5, 0, 0] } },
+          { name: 'Avg SGPA (×10)', type: 'bar', data: avgSgpas, itemStyle: { color: P.cyan, borderRadius: [5, 5, 0, 0] } },
         ],
       },
       insight: insightGenderComparison(filteredStudents),
@@ -461,7 +512,7 @@ export function ChartsPage({
         onOpenDrilldown({ title: `Gender: ${p.name}`, seatNos: seats });
       },
     };
-  }, [filteredStudents, onOpenDrilldown]);
+  }, [filteredStudents, onOpenDrilldown, P]);
 
   // 12. SGPA Change (vs Previous Sem)
   const sgpaProgressChart = useMemo(() => {
@@ -479,10 +530,10 @@ export function ChartsPage({
     }
 
     const buckets = [
-      { label: 'Increased', list: increased, color: '#16a34a' },
-      { label: 'Unchanged', list: unchanged, color: '#3b82f6' },
-      { label: 'Decreased', list: decreased, color: '#dc2626' },
-      { label: 'No Prev Sem', list: noPrev, color: '#94a3b8' },
+      { label: 'Increased', list: increased, color: P.pass },
+      { label: 'Unchanged', list: unchanged, color: P.primary },
+      { label: 'Decreased', list: decreased, color: P.fail },
+      { label: 'No Prev Sem', list: noPrev, color: P.muted },
     ];
     const comparable = increased.length + unchanged.length + decreased.length;
     const incPct = comparable > 0 ? ((increased.length / comparable) * 100).toFixed(1) : '0.0';
@@ -517,7 +568,7 @@ export function ChartsPage({
         });
       },
     };
-  }, [filteredStudents, onOpenDrilldown]);
+  }, [filteredStudents, onOpenDrilldown, P]);
 
   // 13. Subject Correlation Heatmap
   const corrHeatmap = useMemo(() => {
@@ -560,27 +611,42 @@ export function ChartsPage({
           orient: 'vertical',
           right: 0,
           top: 'center',
-          inRange: { color: ['#dc2626', '#f8fafc', '#2563eb'] },
+          textStyle: { color: isDark ? '#cbd5e1' : '#1e242b' },
+          inRange: {
+            color: isDark
+              ? ['#9f1239', '#1e293b', '#2563eb', '#2dd4bf']
+              : [P.heatLow, P.neutralMid, P.heatHigh],
+          },
         },
         series: [
           {
             type: 'heatmap',
             data: matrix,
-            label: { show: true, fontSize: 10 },
+            itemStyle: {
+              borderColor: isDark ? '#0f172a' : '#f7f9f5',
+              borderWidth: 2,
+              borderRadius: 4,
+            },
+            label: {
+              show: true,
+              fontSize: 10,
+              fontWeight: 600,
+              color: isDark ? '#f8fafc' : '#1e242b',
+            },
           },
         ],
       },
       insight: insightCorrelationHeatmap(labels, matrix),
     };
-  }, [groupStudents, activeCodes, effectiveGroup]);
+  }, [groupStudents, activeCodes, effectiveGroup, P]);
 
   // 14. Backlog Count Distribution
   const backlogDist = useMemo(() => {
     const buckets = [
-      { key: '0', label: '0 Backlogs', color: '#16a34a', match: (n: number) => n === 0 },
-      { key: '1', label: '1 Backlog', color: '#f59e0b', match: (n: number) => n === 1 },
-      { key: '2', label: '2 Backlogs', color: '#f97316', match: (n: number) => n === 2 },
-      { key: '3+', label: '3+ Backlogs', color: '#dc2626', match: (n: number) => n >= 3 },
+      { key: '0', label: '0 Backlogs', color: P.pass, match: (n: number) => n === 0 },
+      { key: '1', label: '1 Backlog', color: P.warn, match: (n: number) => n === 1 },
+      { key: '2', label: '2 Backlogs', color: P.orange, match: (n: number) => n === 2 },
+      { key: '3+', label: '3+ Backlogs', color: P.fail, match: (n: number) => n >= 3 },
     ];
     const data = buckets.map((b) => ({
       name: b.label,
@@ -606,16 +672,16 @@ export function ChartsPage({
         onOpenDrilldown({ title: `Backlog Distribution: ${b.label}`, seatNos: seats });
       },
     };
-  }, [filteredStudents, onOpenDrilldown]);
+  }, [filteredStudents, onOpenDrilldown, P]);
 
   // 15. Performance Tier Breakdown
   const perfTiers = useMemo(() => {
     const tiers = [
-      { label: 'Distinction (75%+)', color: '#15803d', test: (s: (typeof filteredStudents)[number]) => s.result === 'PASS' && (s.percentage ?? 0) >= 75 },
-      { label: 'First Class (60–75%)', color: '#2563eb', test: (s: (typeof filteredStudents)[number]) => s.result === 'PASS' && (s.percentage ?? 0) >= 60 && (s.percentage ?? 0) < 75 },
-      { label: 'Second Class (50–60%)', color: '#0891b2', test: (s: (typeof filteredStudents)[number]) => s.result === 'PASS' && (s.percentage ?? 0) >= 50 && (s.percentage ?? 0) < 60 },
-      { label: 'Pass Class (<50%)', color: '#64748b', test: (s: (typeof filteredStudents)[number]) => s.result === 'PASS' && (s.percentage ?? 0) < 50 },
-      { label: 'Fail / AB / WD', color: '#dc2626', test: (s: (typeof filteredStudents)[number]) => s.result !== 'PASS' },
+      { label: 'Distinction (75%+)', color: P.pass, test: (s: (typeof filteredStudents)[number]) => s.result === 'PASS' && (s.percentage ?? 0) >= 75 },
+      { label: 'First Class (60–75%)', color: P.primary, test: (s: (typeof filteredStudents)[number]) => s.result === 'PASS' && (s.percentage ?? 0) >= 60 && (s.percentage ?? 0) < 75 },
+      { label: 'Second Class (50–60%)', color: P.sky, test: (s: (typeof filteredStudents)[number]) => s.result === 'PASS' && (s.percentage ?? 0) >= 50 && (s.percentage ?? 0) < 60 },
+      { label: 'Pass Class (<50%)', color: P.muted, test: (s: (typeof filteredStudents)[number]) => s.result === 'PASS' && (s.percentage ?? 0) < 50 },
+      { label: 'Fail / AB / WD', color: P.fail, test: (s: (typeof filteredStudents)[number]) => s.result !== 'PASS' },
     ];
     const data = tiers.map((t) => ({
       name: t.label,
@@ -638,7 +704,7 @@ export function ChartsPage({
         onOpenDrilldown({ title: `Performance Tier: ${t.label}`, seatNos: seats });
       },
     };
-  }, [filteredStudents, onOpenDrilldown]);
+  }, [filteredStudents, onOpenDrilldown, P]);
 
   // 16. Group × Gender Matrix
   const groupGenderMatrix = useMemo(() => {
@@ -667,13 +733,13 @@ export function ChartsPage({
             name: 'Pass %',
             type: 'bar',
             data: stats.map((x) => Number(x.st.passPercentage.toFixed(2))),
-            itemStyle: { color: '#16a34a', borderRadius: [4, 4, 0, 0] },
+            itemStyle: { color: P.pass, borderRadius: [5, 5, 0, 0] },
           },
           {
             name: 'Avg SGPA (×10)',
             type: 'bar',
             data: stats.map((x) => Number(((x.st.avgSgpa ?? 0) * 10).toFixed(2))),
-            itemStyle: { color: '#6366f1', borderRadius: [4, 4, 0, 0] },
+            itemStyle: { color: P.primary, borderRadius: [5, 5, 0, 0] },
           },
         ],
       },
@@ -689,12 +755,12 @@ export function ChartsPage({
         onOpenDrilldown({ title: `Cohort: ${match.label}`, seatNos: seats });
       },
     };
-  }, [filteredStudents, onOpenDrilldown]);
+  }, [filteredStudents, onOpenDrilldown, P]);
 
   // 17. SGPA vs Exam Total Scatter
   const sgpaTotalScatter = useMemo(() => {
     const groups = Array.from(new Set(filteredStudents.map((s) => s.group))).filter(Boolean).sort();
-    const palette = ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6'];
+    const palette = P.series;
     const series = groups.map((g, gi) => ({
       name: g,
       type: 'scatter',
@@ -739,7 +805,7 @@ export function ChartsPage({
         }
       },
     };
-  }, [filteredStudents, onOpenDrilldown]);
+  }, [filteredStudents, onOpenDrilldown, P]);
 
   // 18. Grace Marks & Ordinance Impact
   const graceImpact = useMemo(() => {
@@ -762,7 +828,7 @@ export function ChartsPage({
             data: counts.map((v, i) => ({
               value: v,
               itemStyle: {
-                color: ['#f59e0b', '#3b82f6', '#8b5cf6'][i],
+                color: [P.warn, P.primary, P.secondary][i],
                 borderRadius: [5, 5, 0, 0],
               },
             })),
@@ -783,14 +849,14 @@ export function ChartsPage({
         });
       },
     };
-  }, [filteredStudents, onOpenDrilldown]);
+  }, [filteredStudents, onOpenDrilldown, P]);
 
   // Custom Builder (advanced, accurate, clickable, with trend/average line & insight)
   const builderResult = useMemo(() => {
     const xLabel = getFieldLabel(safeBX, filteredStudents);
     const yLabel = getFieldLabel(safeBY, filteredStudents);
     const aggLabel = validAgg.find((a) => a.value === safeBAgg)?.label ?? '';
-    const palette = ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#ec4899'];
+    const palette = P.series;
 
     if (bType === 'scatter') {
       const splitValues =
@@ -1065,7 +1131,7 @@ export function ChartsPage({
         });
       },
     };
-  }, [filteredStudents, bType, safeBX, safeBY, safeBAgg, safeBSplit, bSort, bShowLabels, bShowRefLine, validAgg, onOpenDrilldown]);
+  }, [filteredStudents, bType, safeBX, safeBY, safeBAgg, safeBSplit, bSort, bShowLabels, bShowRefLine, validAgg, onOpenDrilldown, P]);
 
   if (filteredStudents.length === 0) {
     return (
@@ -1116,9 +1182,10 @@ export function ChartsPage({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header controls */}
-      <div className="flex flex-wrap items-center justify-end gap-3">
+    <div className="space-y-4">
+      {/* Header controls (aligns Go to ... left + Download All Charts right on one line) */}
+      <div className={`flex flex-wrap items-center gap-3 ${backControl ? 'justify-between' : 'justify-end'}`}>
+        {backControl}
         <Button variant="primary" size="sm" onClick={handleDownloadAllPdf}>
           <FileText className="h-3.5 w-3.5" />
           Download All Charts (PDF)
@@ -1126,9 +1193,9 @@ export function ChartsPage({
       </div>
 
       {/* 13 Automatic Dynamic Charts */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3.5 sm:gap-5 lg:grid-cols-2">
         {allChartConfigs.map((c) => (
-          <Card key={c.id} className={`flex flex-col p-4 ${c.span2 ? 'lg:col-span-2' : ''}`}>
+          <Card key={c.id} className={`flex flex-col p-3 sm:p-4 ${c.span2 ? 'lg:col-span-2' : ''}`}>
             <div className="mb-2 flex items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{c.title}</h3>
               <button
@@ -1159,7 +1226,7 @@ export function ChartsPage({
       </div>
 
       {/* Custom Chart Builder */}
-      <Card className="p-5">
+      <Card className="p-3.5 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-blue-600" />
