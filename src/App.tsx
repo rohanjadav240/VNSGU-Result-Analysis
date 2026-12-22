@@ -7,6 +7,7 @@ import { Sidebar, NAV_ITEMS } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { GlobalFilterBar, AdvancedFilterPanel } from './components/layout/GlobalFilterBar';
 import { DrilldownModal } from './components/charts/DrilldownModal';
+import { Card, ProgressBar } from './components/ui';
 import { UploadPage } from './pages/UploadPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { StudentsPage } from './pages/StudentsPage';
@@ -19,13 +20,13 @@ import { ChartsPage } from './pages/ChartsPage';
 import { ReportsPage } from './pages/ReportsPage';
 
 export default function App() {
-  const { dataset } = useData();
+  const { dataset, loading, progress, progressLabel } = useData();
   const { filters, setFilters } = useFilters();
   const hasData = Boolean(dataset && dataset.students.length > 0);
   const filtersRef = useRef<GlobalFilters>(filters);
   filtersRef.current = filters;
 
-  const [activePage, setActivePage] = useState<AppPage>('upload');
+  const [activePage, setActivePage] = useState<AppPage>('dashboard');
   const activePageRef = useRef<AppPage>(activePage);
   activePageRef.current = activePage;
   /**
@@ -50,7 +51,7 @@ export default function App() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (!window.history.state?.page) {
-      window.history.replaceState({ page: 'upload', stackLen: 0 }, '', window.location.href);
+      window.history.replaceState({ page: 'dashboard', stackLen: 0 }, '', window.location.href);
     }
     const onPopState = (e: PopStateEvent) => {
       const target = e.state?.page as AppPage | undefined;
@@ -157,6 +158,7 @@ export default function App() {
             showFilterBar={showFilterBar}
             onToggleFilterBar={() => setShowFilterBar((v) => !v)}
             hasData={hasData}
+            onNavigate={navigateFromSidebar}
           />
           {hasData && showFilterBar && activePage !== 'upload' && (
             <GlobalFilterBar
@@ -184,6 +186,12 @@ export default function App() {
                 Go to {originLabel}
               </button>
             </div>
+          )}
+
+          {loading && activePage !== 'upload' && (
+            <Card className="mb-4 p-4">
+              <ProgressBar value={progress} label={progressLabel || 'Loading dataset...'} />
+            </Card>
           )}
 
           {activePage === 'upload' && <UploadPage onNavigate={navigateFromSection} />}

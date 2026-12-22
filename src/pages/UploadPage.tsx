@@ -9,18 +9,39 @@ import {
   ArrowRight,
   ShieldCheck,
   Download,
+  FileText,
+  Check,
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useFilters } from '../context/FilterContext';
+import { BUNDLED_DATASETS } from '../lib/data/bundledDatasets';
 import { Button, Card, ProgressBar } from '../components/ui';
 import { parsedDatasetToCsv } from '../lib/parser/pdfParser';
 import type { AppPage } from '../types/filters';
 
 export function UploadPage({ onNavigate }: { onNavigate: (page: AppPage) => void }) {
-  const { dataset, loading, progress, progressLabel, error, loadFile, clearData } = useData();
+  const {
+    dataset,
+    activeSourceId,
+    loading,
+    progress,
+    progressLabel,
+    error,
+    loadFile,
+    loadBundledDataset,
+    clearData,
+  } = useData();
   const { resetFilters } = useFilters();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragOver, setDragOver] = useState(false);
+
+  const handleLoadBundled = async (id: string) => {
+    resetFilters();
+    const parsed = await loadBundledDataset(id);
+    if (parsed?.summary.valid) {
+      onNavigate('dashboard');
+    }
+  };
 
   const handleFile = async (file: File | undefined | null) => {
     if (!file) return;
@@ -60,6 +81,73 @@ export function UploadPage({ onNavigate }: { onNavigate: (page: AppPage) => void
           </Button>
         )}
       </div>
+
+      {/* Built-in Result PDFs */}
+      <Card className="p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Built-in Result PDFs
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Pre-loaded datasets included with this site — click to switch instantly.
+            </p>
+          </div>
+          {activeSourceId === 'manual' && (
+            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+              Using Manual Upload
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {BUNDLED_DATASETS.map((item) => {
+            const isActive = activeSourceId === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                disabled={loading}
+                onClick={() => void handleLoadBundled(item.id)}
+                className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-all disabled:opacity-60 ${
+                  isActive
+                    ? 'border-blue-500 bg-blue-50/70 ring-1 ring-blue-500/30 dark:border-blue-500 dark:bg-blue-950/30'
+                    : 'border-slate-200 bg-white hover:border-blue-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 dark:hover:border-blue-600 dark:hover:bg-slate-800'
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div
+                    className={`rounded-lg p-2 ${
+                      isActive
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    <FileText className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {item.label}
+                    </div>
+                    <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                      {item.fileName}
+                    </div>
+                  </div>
+                </div>
+                {isActive ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-semibold text-white">
+                    <Check className="h-3 w-3" />
+                    Active
+                  </span>
+                ) : (
+                  <span className="shrink-0 text-xs font-semibold text-blue-600 dark:text-blue-400">
+                    Load →
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </Card>
 
       {/* Dropzone */}
       <Card

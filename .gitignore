@@ -9,6 +9,7 @@ dist-ssr/
 *.xls
 *.csv
 *.pdf
+!public/data/*.pdf
 
 # TypeScript build cache
 *.tsbuildinfo
