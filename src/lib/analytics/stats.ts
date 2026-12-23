@@ -5,7 +5,10 @@ export interface OverviewStats {
   total: number;
   passCount: number;
   failCount: number;
+  /** Official Result === 'ABSENT' count (used by Result donut / official totals). */
   absentCount: number;
+  /** Students who are ABSENT overall OR have AB in any subject/component. */
+  absentAnyCount: number;
   withdrawnCount: number;
   otherCount: number;
   /** Pass % = PASS / total students in the current selection (0 when empty). */
@@ -21,6 +24,87 @@ export interface OverviewStats {
   genderCounts: Record<string, number>;
 }
 
+/**
+ * Returns a list of subject/component labels where the student has an AB (absent) entry,
+ * e.g. ["MJ1 Ext PR", "MN2 Ext"]. Empty when the student has no AB marks.
+ */
+export function getAbsentSubjectComponents(s: StudentRecord): string[] {
+  const hits: string[] = [];
+  for (const code of getDatasetSubjectCodes([s])) {
+    const sub = s.subjects[code];
+    if (!sub) continue;
+    const checks: Array<[string, { raw: string; code: string | null } | null]> = [
+      ['Ext TH', sub.extTh],
+      ['Ext PR', sub.extPr],
+      ['Ext', sub.ext],
+      ['Int TH', sub.intTh],
+      ['Int PR', sub.intPr],
+      ['Int', sub.int],
+    ];
+    let foundComp = false;
+    for (const [label, cell] of checks) {
+      if (!cell) continue;
+      if (cell.code === 'AB' || cell.raw.trim().toUpperCase() === 'AB') {
+        hits.push(`${code} ${label}`);
+        foundComp = true;
+      }
+    }
+    if (
+      !foundComp &&
+      (sub.total.code === 'AB' ||
+        sub.total.raw.trim().toUpperCase() === 'AB' ||
+        sub.grade.trim().toUpperCase() === 'AB' ||
+        sub.status.trim().toUpperCase() === 'ABSENT')
+    ) {
+      hits.push(code);
+    }
+  }
+  return hits;
+}
+
+/**
+ * True when the student's official result is ABSENT OR they have AB in any subject/component.
+ */
+export function isAbsentInAnySubject(s: StudentRecord): boolean {
+  if (s.result.trim().toUpperCase() === 'ABSENT') return true;
+  if (s.result.trim().toUpperCase() === 'WITHDRAWN') return false;
+  return getAbsentSubjectComponents(s).length > 0;
+}
+
+/**
+ * Compact absent summary for tables/badges:
+ * - If absent in all subjects -> label "All"
+ * - Otherwise -> count of distinct subjects with AB (e.g. "1", "2", "5")
+ */
+export function getAbsentSubjectSummary(s: StudentRecord): {
+  label: string;
+  subjectCount: number;
+  totalSubjects: number;
+  isAll: boolean;
+  components: string[];
+  subjects: string[];
+} {
+  const codes = getDatasetSubjectCodes([s]);
+  const totalSubjects = codes.length;
+  const components = getAbsentSubjectComponents(s);
+  const subjectSet = new Set<string>();
+  for (const c of components) {
+    const code = c.split(' ')[0];
+    if (code) subjectSet.add(code);
+  }
+  const subjects = Array.from(subjectSet);
+  const subjectCount = subjects.length;
+  const isAll = totalSubjects > 0 && subjectCount >= totalSubjects;
+  return {
+    label: isAll ? 'All' : String(subjectCount),
+    subjectCount,
+    totalSubjects,
+    isAll,
+    components,
+    subjects,
+  };
+}
+
 export function applyGlobalFilters(students: StudentRecord[], filters: GlobalFilters): StudentRecord[] {
   const q = filters.search.trim().toLowerCase();
   const sgpaMinVal = filters.sgpaMin !== '' ? Number(filters.sgpaMin) : null;
@@ -31,7 +115,11 @@ export function applyGlobalFilters(students: StudentRecord[], filters: GlobalFil
   return students.filter((s) => {
     if (filters.groups.length > 0 && !filters.groups.includes(s.group)) return false;
     if (filters.genders.length > 0 && !filters.genders.includes(s.gender)) return false;
-    if (filters.results.length > 0 && !filters.results.includes(s.result)) return false;
+    if (filters.results.length > 0) {
+      const matchesOfficial = filters.results.includes(s.result);
+      const matchesAbsentSubj = filters.results.includes('ABSENT') && isAbsentInAnySubject(s);
+      if (!matchesOfficial && !matchesAbsentSubj) return false;
+    }
     if (filters.batches.length > 0 && !filters.batches.includes(s.batch)) return false;
 
     if (q) {
@@ -159,6 +247,7 @@ export function computeOverviewStats(students: StudentRecord[]): OverviewStats {
   let passCount = 0;
   let failCount = 0;
   let absentCount = 0;
+  let absentAnyCount = 0;
   let withdrawnCount = 0;
   let otherCount = 0;
 
@@ -175,6 +264,8 @@ export function computeOverviewStats(students: StudentRecord[]): OverviewStats {
     else if (r === 'ABSENT') absentCount++;
     else if (r === 'WITHDRAWN') withdrawnCount++;
     else otherCount++;
+
+    if (isAbsentInAnySubject(s)) absentAnyCount++;
 
     if (r === 'PASS' && s.sgpaNum !== null) sgpas.push(s.sgpaNum);
     if (s.percentage !== null) percentages.push(s.percentage);
@@ -197,6 +288,7 @@ export function computeOverviewStats(students: StudentRecord[]): OverviewStats {
     passCount,
     failCount,
     absentCount,
+    absentAnyCount,
     withdrawnCount,
     otherCount,
     passPercentage: total > 0 ? (passCount / total) * 100 : 0,

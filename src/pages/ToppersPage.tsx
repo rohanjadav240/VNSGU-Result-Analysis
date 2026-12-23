@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Trophy, Download, FileText } from 'lucide-react';
 import { getDatasetSubjectCodes, type SubjectCode } from '../types/student';
 import { getSubjectName, SUBJECT_MAX_MARKS } from '../types/schema';
@@ -26,6 +26,11 @@ export function ToppersPage({
   const subjectCode = pageState.toppersSubjectCode as SubjectCode;
   const setMode = (v: TopperMode) => updatePageState({ toppersMode: v });
   const setTopN = (v: number) => updatePageState({ toppersTopN: v });
+  const [topNInput, setTopNInput] = useState(String(topN));
+
+  useEffect(() => {
+    setTopNInput((prev) => (prev === '' && topN === 0 ? '' : String(topN)));
+  }, [topN]);
   const setSubjectGroup = (v: string) => updatePageState({ toppersSubjectGroup: v });
   const setSubjectCode = (v: SubjectCode) => updatePageState({ toppersSubjectCode: v });
 
@@ -110,10 +115,29 @@ export function ToppersPage({
               <span className="text-slate-500">Top N:</span>
               <input
                 type="number"
-                min={1}
+                min={0}
                 max={100}
-                value={topN}
-                onChange={(e) => setTopN(Math.max(1, Math.min(100, Number(e.target.value) || 1)))}
+                value={topNInput}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setTopNInput(raw);
+                  if (raw === '') {
+                    setTopN(0);
+                    return;
+                  }
+                  const n = Number(raw);
+                  if (Number.isFinite(n)) {
+                    const clamped = Math.max(0, Math.min(100, Math.floor(n)));
+                    setTopN(clamped);
+                    if (clamped !== n) setTopNInput(String(clamped));
+                  }
+                }}
+                onBlur={() => {
+                  if (topNInput.trim() === '') {
+                    setTopNInput('0');
+                    setTopN(0);
+                  }
+                }}
                 className="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
               />
             </div>

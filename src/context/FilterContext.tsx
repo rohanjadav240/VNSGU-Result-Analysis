@@ -43,6 +43,9 @@ export interface PageFilterState {
   compareMode: 'students' | 'group' | 'gender';
   compareSelectedSeats: string[];
   chartsSubjectGroup: string;
+  marksSearch: string;
+  marksSortBy: 'total_desc' | 'total_asc' | 'ext_desc' | 'int_desc' | 'gap_ext' | 'gap_int' | 'pct_desc' | 'sgpa_desc';
+  marksBalanceFilter: 'all' | 'Exam Strong' | 'Coursework Strong' | 'Balanced';
 }
 
 const DEFAULT_PAGE_STATE: PageFilterState = {
@@ -60,6 +63,9 @@ const DEFAULT_PAGE_STATE: PageFilterState = {
   compareMode: 'students',
   compareSelectedSeats: [],
   chartsSubjectGroup: 'Data Science',
+  marksSearch: '',
+  marksSortBy: 'total_desc',
+  marksBalanceFilter: 'all',
 };
 
 interface FilterContextValue {

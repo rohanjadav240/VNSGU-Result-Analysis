@@ -34,6 +34,10 @@ import { Button, Card, EmptyState, GroupBadge, ResultBadge } from '../components
 import type { AppPage } from '../types/filters';
 import { exportStudentsExcel } from '../lib/exports/excelExport';
 import { exportStudentsPdf } from '../lib/exports/pdfExport';
+import {
+  ExportColumnPickerModal,
+  type ExportColumnDef,
+} from '../components/exports/ExportColumnPickerModal';
 
 function buildColumns(
   overallRankMap: Map<string, number>,
@@ -449,6 +453,7 @@ export function StudentsPage({
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(DEFAULT_HIDDEN_COLUMNS);
   const [colMenuOpen, setColMenuOpen] = useState(false);
+  const [exportFormat, setExportFormat] = useState<'xlsx' | 'pdf' | null>(null);
 
   const hasSem6 = filteredStudents.some((s) => s.semesters.length >= 6);
 
@@ -544,22 +549,25 @@ export function StudentsPage({
   return (
     <div className="space-y-4">
       {/* Toolbar */}
-      <Card className="p-4">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative min-w-[240px] flex-1 sm:flex-none">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+      <Card className="relative z-30 p-3 sm:p-3.5">
+        <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-56">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#5c6670] dark:text-slate-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search name, seat no, SP ID..."
-                className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="h-9 w-full rounded-xl border border-[#dfe5d9] bg-white/85 pl-8 pr-3 text-xs font-medium text-[#1e242b] outline-none transition-colors focus:border-[#5880da] focus:ring-2 focus:ring-[#5880da]/20 dark:border-white/10 dark:bg-slate-800/70 dark:text-slate-100"
               />
             </div>
 
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-slate-500">SGPA:</span>
+            {/* Unified SGPA Range Capsule */}
+            <div className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#dfe5d9] bg-white/85 px-2.5 text-xs dark:border-white/10 dark:bg-slate-800/70">
+              <span className="text-[10px] font-bold uppercase tracking-wide text-[#5c6670] dark:text-slate-400">
+                SGPA
+              </span>
               <input
                 type="number"
                 step="0.1"
@@ -568,9 +576,9 @@ export function StudentsPage({
                 placeholder="Min"
                 value={minSgpa}
                 onChange={(e) => setMinSgpa(e.target.value)}
-                className="w-16 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+                className="w-12 bg-transparent text-center text-xs font-semibold text-[#1e242b] outline-none placeholder:font-normal placeholder:text-slate-400 dark:text-slate-100"
               />
-              <span>–</span>
+              <span className="text-slate-300 dark:text-slate-600">–</span>
               <input
                 type="number"
                 step="0.1"
@@ -579,15 +587,40 @@ export function StudentsPage({
                 placeholder="Max"
                 value={maxSgpa}
                 onChange={(e) => setMaxSgpa(e.target.value)}
-                className="w-16 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+                className="w-12 bg-transparent text-center text-xs font-semibold text-[#1e242b] outline-none placeholder:font-normal placeholder:text-slate-400 dark:text-slate-100"
               />
             </div>
+
+            {/* Quick SGPA / Table Sort Dropdown */}
+            <select
+              aria-label="Sort students"
+              value={
+                sorting.length === 0
+                  ? ''
+                  : `${sorting[0].id}:${sorting[0].desc ? 'desc' : 'asc'}`
+              }
+              onChange={(e) => {
+                const v = e.target.value;
+                if (!v) setSorting([]);
+                else {
+                  const [id, dir] = v.split(':');
+                  setSorting([{ id, desc: dir === 'desc' }]);
+                }
+              }}
+              className="h-9 rounded-xl border border-[#dfe5d9] bg-white/85 px-2.5 text-xs font-medium text-[#1e242b] outline-none transition-colors focus:border-[#5880da] dark:border-white/10 dark:bg-slate-800/70 dark:text-slate-100"
+            >
+              <option value="">Sort: Default</option>
+              <option value="sgpa:desc">SGPA: High → Low</option>
+              <option value="sgpa:asc">SGPA: Low → High</option>
+              <option value="examTotal:desc">Total: High → Low</option>
+              <option value="name:asc">Name: A → Z</option>
+            </select>
 
             <select
               value={failedSubjectFilter}
               onChange={(e) => setFailedSubjectFilter(e.target.value)}
               aria-label="Filter by failed subject"
-              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs sm:w-auto dark:border-slate-700 dark:bg-slate-800"
+              className="h-9 w-full rounded-xl border border-[#dfe5d9] bg-white/85 px-2.5 text-xs font-medium text-[#1e242b] outline-none transition-colors focus:border-[#5880da] sm:w-auto dark:border-white/10 dark:bg-slate-800/70 dark:text-slate-100"
             >
               <option value="">All Failed Subjects</option>
               {failedSubjectOptions.map((fs) => (
@@ -598,14 +631,14 @@ export function StudentsPage({
             </select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <div className="relative">
-              <Button size="sm" onClick={() => setColMenuOpen((o) => !o)}>
+              <Button size="sm" className="h-9" onClick={() => setColMenuOpen((o) => !o)}>
                 <Columns3 className="h-3.5 w-3.5" />
                 Columns ({table.getVisibleLeafColumns().length}/{columns.length})
               </Button>
               {colMenuOpen && (
-                <div className="fixed left-3 right-3 top-28 z-40 max-h-[60vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-10 sm:max-h-80 sm:w-64 dark:border-slate-700 dark:bg-slate-900">
+                <div className="fixed left-3 right-3 top-28 z-50 max-h-[60vh] overflow-y-auto rounded-2xl border border-white/80 bg-[#f7f9f5]/95 p-3 shadow-2xl backdrop-blur-xl sm:absolute sm:left-auto sm:right-0 sm:top-10 sm:max-h-80 sm:w-64 dark:border-white/15 dark:bg-slate-900/95">
                   <div className="mb-2 flex items-center justify-between border-b border-slate-200 pb-2 text-xs font-semibold dark:border-slate-700">
                     <span>Show / Hide Columns</span>
                     <button
@@ -637,20 +670,8 @@ export function StudentsPage({
 
             <Button
               size="sm"
-              onClick={() =>
-                exportStudentsExcel(getSortedRowsForExport(), {
-                  filters,
-                  visibleColumnIds: getExportVisibleIds(),
-                  rankMap: overallRankMap,
-                  extraFilterNote: [
-                    search ? `Search: "${search}"` : '',
-                    minSgpa || maxSgpa ? `SGPA: ${minSgpa || '0'}–${maxSgpa || '10'}` : '',
-                    failedSubjectFilter ? `Failed: ${failedSubjectFilter}` : '',
-                  ]
-                    .filter(Boolean)
-                    .join(', '),
-                })
-              }
+              className="h-9"
+              onClick={() => setExportFormat('xlsx')}
             >
               <Download className="h-3.5 w-3.5" />
               Excel
@@ -658,20 +679,9 @@ export function StudentsPage({
 
             <Button
               size="sm"
-              onClick={() =>
-                exportStudentsPdf(getSortedRowsForExport(), {
-                  filters,
-                  visibleColumnIds: getExportVisibleIds(),
-                  rankMap: overallRankMap,
-                  extraFilterNote: [
-                    search ? `Search: "${search}"` : '',
-                    minSgpa || maxSgpa ? `SGPA: ${minSgpa || '0'}–${maxSgpa || '10'}` : '',
-                    failedSubjectFilter ? `Failed: ${failedSubjectFilter}` : '',
-                  ]
-                    .filter(Boolean)
-                    .join(', '),
-                })
-              }
+              variant="primary"
+              className="h-9"
+              onClick={() => setExportFormat('pdf')}
             >
               <FileText className="h-3.5 w-3.5" />
               PDF
@@ -679,13 +689,35 @@ export function StudentsPage({
           </div>
         </div>
 
-        <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-          Showing <strong>{tableData.length}</strong> of {filteredStudents.length} records · Click a student name for full report card.
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[#e6ebe0] pt-2.5 text-[11px] text-[#5c6670] dark:border-white/10 dark:text-slate-400">
+          <span className="inline-flex items-center rounded-full bg-[#eaeee6] px-2.5 py-0.5 font-semibold text-[#1e242b] dark:bg-white/10 dark:text-slate-200">
+            {tableData.length} / {filteredStudents.length} records
+          </span>
           {tableData.length > 0 && (
             <>
-              {' '}· Avg %: <strong>{formatPercent(tableData.filter((s) => s.percentage !== null).reduce((a, b) => a + (b.percentage ?? 0), 0) / Math.max(1, tableData.filter((s) => s.percentage !== null).length))}</strong>
-              {' '}· Avg SGPA: <strong>{formatNumber(tableData.filter((s) => s.sgpaNum !== null).reduce((a, b) => a + (b.sgpaNum ?? 0), 0) / Math.max(1, tableData.filter((s) => s.sgpaNum !== null).length))}</strong>
+              <span className="inline-flex items-center rounded-full bg-[#bcdbfa]/50 px-2.5 py-0.5 font-semibold text-[#1e242b] dark:bg-sky-500/15 dark:text-sky-200">
+                Avg %: {formatPercent(tableData.filter((s) => s.percentage !== null).reduce((a, b) => a + (b.percentage ?? 0), 0) / Math.max(1, tableData.filter((s) => s.percentage !== null).length))}
+              </span>
+              <span className="inline-flex items-center rounded-full bg-[#c9f17e]/60 px-2.5 py-0.5 font-semibold text-[#1e242b] dark:bg-emerald-500/15 dark:text-emerald-200">
+                Avg SGPA: {formatNumber(tableData.filter((s) => s.sgpaNum !== null).reduce((a, b) => a + (b.sgpaNum ?? 0), 0) / Math.max(1, tableData.filter((s) => s.sgpaNum !== null).length))}
+              </span>
             </>
+          )}
+          <span className="text-[11px] opacity-80">· Click a student name for full report card.</span>
+          {(search || minSgpa || maxSgpa || failedSubjectFilter || sorting.length > 0) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setMinSgpa('');
+                setMaxSgpa('');
+                setFailedSubjectFilter('');
+                setSorting([]);
+              }}
+              className="ml-auto font-semibold text-red-600 hover:underline dark:text-rose-400"
+            >
+              Clear local filters
+            </button>
           )}
         </div>
       </Card>
@@ -788,6 +820,47 @@ export function StudentsPage({
           </div>
         </div>
       </Card>
+
+      <ExportColumnPickerModal
+        open={exportFormat !== null}
+        format={exportFormat ?? 'xlsx'}
+        title={`Students Export (${tableData.length} rows)`}
+        columns={table.getAllLeafColumns().map((c): ExportColumnDef => {
+          const id = c.id;
+          let group = 'Student Details';
+          if (/^(MJ|MN|AEC|SEC|VAC)/.test(id)) group = 'Subjects';
+          else if (/^sem\d+/i.test(id)) group = 'Semester History';
+          else if (['extTotal', 'intTotal', 'examTotal', 'percentage', 'extPct', 'intPct', 'sgpa', 'prevSemAvg', 'sgpaDelta', 'tier'].includes(id)) group = 'Scores & Progress';
+          else if (['failedSubjects', 'backlogCount', 'graceMarks', 'hasGrace', 'ordinance'].includes(id)) group = 'Risk & Grace';
+          return { id, label: String(c.columnDef.header), group };
+        })}
+        defaultColumnIds={getExportVisibleIds()}
+        onClose={() => setExportFormat(null)}
+        onConfirm={(selectedIds) => {
+          const extraFilterNote = [
+            search ? `Search: "${search}"` : '',
+            minSgpa || maxSgpa ? `SGPA: ${minSgpa || '0'}–${maxSgpa || '10'}` : '',
+            failedSubjectFilter ? `Failed: ${failedSubjectFilter}` : '',
+          ]
+            .filter(Boolean)
+            .join(', ');
+          if (exportFormat === 'xlsx') {
+            exportStudentsExcel(getSortedRowsForExport(), {
+              filters,
+              visibleColumnIds: selectedIds,
+              rankMap: overallRankMap,
+              extraFilterNote,
+            });
+          } else if (exportFormat === 'pdf') {
+            exportStudentsPdf(getSortedRowsForExport(), {
+              filters,
+              visibleColumnIds: selectedIds,
+              rankMap: overallRankMap,
+              extraFilterNote,
+            });
+          }
+        }}
+      />
     </div>
   );
 }

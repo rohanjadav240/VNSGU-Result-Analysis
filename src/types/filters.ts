@@ -85,14 +85,23 @@ export type AppPage =
   | 'students'
   | 'profile'
   | 'subjects'
+  | 'marks'
   | 'toppers'
   | 'risk'
   | 'compare'
   | 'charts'
   | 'reports';
 
+export interface DrilldownContext {
+  type: 'subject' | 'ext' | 'int' | 'gap' | 'grace' | 'absent';
+  subjectCode: string;
+  maxMarks?: number;
+}
+
 export interface DrilldownState {
   title: string;
   subtitle?: string;
   seatNos: string[];
+  /** Optional subject-specific view context so DrilldownModal shows the most relevant columns. */
+  context?: DrilldownContext;
 }

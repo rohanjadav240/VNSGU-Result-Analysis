@@ -3,7 +3,13 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseCsvText } from '../src/lib/parser/csvParser';
 import { mapRowsToDataset } from '../src/lib/parser/columnMapper';
-import { computeOverviewStats, mean, pearsonCorrelation } from '../src/lib/analytics/stats';
+import {
+  computeOverviewStats,
+  getAbsentSubjectComponents,
+  isAbsentInAnySubject,
+  mean,
+  pearsonCorrelation,
+} from '../src/lib/analytics/stats';
 import { computeSubjectStatsForGroup } from '../src/lib/analytics/subjectStats';
 
 describe('stats analytics', () => {
@@ -51,5 +57,24 @@ describe('stats analytics', () => {
     const dsSec = computeSubjectStatsForGroup(dataset.students, 'Data Science', 'SEC');
     expect(dsSec.maxMarks).toBe(50);
     expect(dsSec.avgPercentage).toBeCloseTo(((dsSec.avgMarks ?? 0) / 50) * 100, 3);
+  });
+
+  it('includes students with AB in any subject component inside absentAnyCount', () => {
+    const csvPath = resolve(__dirname, '..', 'BCA Sem5 All Records.csv');
+    if (!existsSync(csvPath)) return;
+    const dataset = mapRowsToDataset(parseCsvText(readFileSync(csvPath, 'utf-8')), {
+      fileName: 'BCA Sem5 All Records.csv',
+      sheetName: 'CSV',
+      fileType: 'csv',
+    });
+
+    const aakansha = dataset.students.find((s) => s.seatNo === '8185');
+    expect(aakansha).toBeDefined();
+    expect(aakansha!.result).toBe('FAIL');
+    expect(getAbsentSubjectComponents(aakansha!)).toContain('MJ1 Ext PR');
+    expect(isAbsentInAnySubject(aakansha!)).toBe(true);
+
+    const stats = computeOverviewStats(dataset.students);
+    expect(stats.absentAnyCount).toBeGreaterThan(stats.absentCount);
   });
 });

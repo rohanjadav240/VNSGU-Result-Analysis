@@ -16,7 +16,13 @@ import {
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useFilters } from '../context/FilterContext';
-import { applyGlobalFilters, computeOverviewStats, formatNumber, formatPercent } from '../lib/analytics/stats';
+import {
+  applyGlobalFilters,
+  computeOverviewStats,
+  formatNumber,
+  formatPercent,
+  isAbsentInAnySubject,
+} from '../lib/analytics/stats';
 import {
   computeCohortProgressStats,
   getEstimatedCgpa,
@@ -143,16 +149,21 @@ export function DashboardPage({
         />
         <KpiCard
           label="Absent"
-          value={String(stats.absentCount)}
+          value={String(stats.absentAnyCount)}
+          sub={
+            stats.absentAnyCount > stats.absentCount
+              ? `${stats.absentCount} full · ${stats.absentAnyCount - stats.absentCount} in subject(s)`
+              : undefined
+          }
           icon={UserX}
           iconClass="bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
           valueClass="text-amber-700 dark:text-amber-400"
-          hint="View absent students"
+          hint="View absent students (including subject AB)"
           onClick={() =>
             onOpenDrilldown?.({
               title: 'Absent Students',
-              subtitle: `${stats.absentCount} absent`,
-              seatNos: filteredStudents.filter((s) => s.result === 'ABSENT').map((s) => s.seatNo),
+              subtitle: `${stats.absentAnyCount} student${stats.absentAnyCount === 1 ? '' : 's'} absent overall or in any subject`,
+              seatNos: filteredStudents.filter(isAbsentInAnySubject).map((s) => s.seatNo),
             })
           }
         />

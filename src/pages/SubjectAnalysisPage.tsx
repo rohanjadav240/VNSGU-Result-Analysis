@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Download, FileText, Search, X } from 'lucide-react';
+import { Download, FileText, Search, Sparkles, X } from 'lucide-react';
 import { useFilters } from '../context/FilterContext';
 import { computeAllSubjectStats } from '../lib/analytics/subjectStats';
 import { formatNumber, formatPercent } from '../lib/analytics/stats';
@@ -8,6 +8,7 @@ import { Button, Card, EmptyState } from '../components/ui';
 import { EChartWrapper } from '../components/charts/EChartWrapper';
 import { exportSubjectAnalysisExcel } from '../lib/exports/excelExport';
 import { exportSubjectAnalysisPdf } from '../lib/exports/pdfExport';
+import { AdvancedSubjectAnalysis } from '../components/subjects/AdvancedSubjectAnalysis';
 import type { AppPage, DrilldownState } from '../types/filters';
 import type { StudentRecord } from '../types/student';
 
@@ -21,6 +22,7 @@ export function SubjectAnalysisPage({
   onOpenDrilldown?: (drilldown: DrilldownState) => void;
 }) {
   const { filteredStudents, filteredGroups } = useFilters();
+  const [viewTab, setViewTab] = useState<'standard' | 'advanced'>('standard');
   const [search, setSearch] = useState('');
   const [selectedSeat, setSelectedSeat] = useState<string | null>(null);
 
@@ -74,33 +76,77 @@ export function SubjectAnalysisPage({
   }
 
   return (
-    <div className="space-y-8">
-      {(activeGroups.length > 0 ? activeGroups : filteredGroups).map((group, idx) => (
-        <GroupSubjectSection
-          key={group}
-          group={group}
-          students={scopedStudents}
-          search={search}
-          onSearchChange={(val) => {
-            setSelectedSeat(null);
-            setSearch(val);
-          }}
-          suggestions={searchSuggestions}
-          selectedStudent={selectedStudent}
-          onPickStudent={(st) => {
-            setSelectedSeat(st.seatNo);
-            setSearch(st.name);
-          }}
-          onClearStudent={() => {
-            setSelectedSeat(null);
-            setSearch('');
-          }}
-          showSearch={idx === 0}
-          onNavigate={onNavigate}
-          onSelectStudent={onSelectStudent}
-          onOpenDrilldown={onOpenDrilldown}
-        />
-      ))}
+    <div className="space-y-6">
+      {/* Dedicated view switcher: Standard vs Advanced Subject Analysis */}
+      <div className="inline-flex rounded-xl border border-[#d7ddd0] bg-[#f7f9f5]/80 p-1 backdrop-blur-md dark:border-white/10 dark:bg-slate-900/60">
+        <button
+          type="button"
+          onClick={() => setViewTab('standard')}
+          className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+            viewTab === 'standard'
+              ? 'bg-[#1e242b] text-white shadow-sm dark:bg-sky-500/25 dark:text-sky-200 dark:ring-1 dark:ring-sky-400/25'
+              : 'text-[#5c6670] hover:text-[#1e242b] dark:text-slate-400 dark:hover:text-white'
+          }`}
+        >
+          Standard Analysis
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewTab('advanced')}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+            viewTab === 'advanced'
+              ? 'bg-[#1e242b] text-[#c9f17e] shadow-sm dark:bg-sky-500/25 dark:text-sky-200 dark:ring-1 dark:ring-sky-400/25'
+              : 'text-[#5c6670] hover:text-[#1e242b] dark:text-slate-400 dark:hover:text-white'
+          }`}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          Advanced Subject Analysis
+        </button>
+      </div>
+
+      {viewTab === 'advanced' ? (
+        <div className="space-y-6">
+          {(activeGroups.length > 0 ? activeGroups : filteredGroups).map((group) => (
+            <AdvancedSubjectAnalysis
+              key={group}
+              group={group}
+              students={scopedStudents}
+              onSelectStudent={onSelectStudent}
+              onNavigate={onNavigate}
+              onOpenDrilldown={onOpenDrilldown}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-8">
+          {(activeGroups.length > 0 ? activeGroups : filteredGroups).map((group, idx) => (
+            <GroupSubjectSection
+              key={group}
+              group={group}
+              students={scopedStudents}
+              search={search}
+              onSearchChange={(val) => {
+                setSelectedSeat(null);
+                setSearch(val);
+              }}
+              suggestions={searchSuggestions}
+              selectedStudent={selectedStudent}
+              onPickStudent={(st) => {
+                setSelectedSeat(st.seatNo);
+                setSearch(st.name);
+              }}
+              onClearStudent={() => {
+                setSelectedSeat(null);
+                setSearch('');
+              }}
+              showSearch={idx === 0}
+              onNavigate={onNavigate}
+              onSelectStudent={onSelectStudent}
+              onOpenDrilldown={onOpenDrilldown}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -160,7 +160,7 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#1e242b]/35 p-0 backdrop-blur-md backdrop-saturate-150 sm:items-center sm:p-4 dark:bg-slate-950/65"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -169,9 +169,9 @@ export function Modal({
       }}
     >
       <div
-        className={`flex max-h-[92vh] w-full ${maxWidth} flex-col overflow-hidden rounded-t-[24px] border border-white/75 bg-[#f7f9f5]/90 shadow-2xl backdrop-blur-xl sm:max-h-[88vh] sm:rounded-[24px] dark:rounded-t-2xl dark:border-white/12 dark:bg-slate-900/80 sm:dark:rounded-2xl`}
+        className={`flex max-h-[92vh] w-full ${maxWidth} flex-col overflow-hidden rounded-t-[26px] border border-white/80 bg-gradient-to-br from-white/78 via-[#f7f9f5]/70 to-[#e6f0fb]/64 shadow-[0_24px_64px_rgba(15,23,42,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl backdrop-saturate-150 sm:max-h-[88vh] sm:rounded-[26px] dark:rounded-t-2xl dark:border-white/15 dark:from-slate-900/75 dark:via-slate-900/65 dark:to-slate-800/68 dark:shadow-[0_28px_72px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.14)] sm:dark:rounded-2xl`}
       >
-        <div className="flex items-start justify-between border-b border-[#dfe5d9]/80 bg-[#eaeee6]/65 px-3.5 py-3 backdrop-blur-md sm:px-5 sm:py-4 dark:border-white/10 dark:bg-white/5">
+        <div className="flex items-start justify-between border-b border-white/60 bg-white/35 px-3.5 py-3 backdrop-blur-md sm:px-5 sm:py-4 dark:border-white/10 dark:bg-white/[0.04]">
           <div className="min-w-0 pr-2">
             <h3 className="truncate text-sm font-bold text-[#1e242b] sm:text-base dark:text-slate-100">{title}</h3>
             {subtitle && (

@@ -3,9 +3,13 @@ import { Search, RotateCcw, Download, FileText } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Modal, GroupBadge, ResultBadge } from '../ui';
-import type { DrilldownState } from '../../types/filters';
-import type { StudentRecord } from '../../types/student';
-import { formatPercent } from '../../lib/analytics/stats';
+import {
+  ExportColumnPickerModal,
+  type ExportColumnDef,
+} from '../exports/ExportColumnPickerModal';
+import type { DrilldownContext, DrilldownState } from '../../types/filters';
+import { getDatasetSubjectCodes, type StudentRecord, type SubjectCode } from '../../types/student';
+import { formatPercent, getAbsentSubjectComponents, getAbsentSubjectSummary } from '../../lib/analytics/stats';
 import { getSgpaDelta } from '../../lib/analytics/derivedColumns';
 import { formatGraceText } from '../../lib/analytics/graceDisplay';
 
@@ -24,32 +28,131 @@ function safeFileName(title: string): string {
     .replace(/^-+|-+$/g, '') || 'students';
 }
 
-function exportDrilldownCsv(title: string, rows: StudentRecord[]) {
-  const hasGraceOrOrd = rows.some((s) => s.graceMarks.trim() !== '' || s.ordinance.trim() !== '');
-  const headers = [
-    'Seat No', 'SP ID', 'Student Name', 'Group', 'Gender', 'SGPA', 'SGPA Δ', 'Total', '%', 'Result',
-    ...(hasGraceOrOrd ? ['Grace Marks', 'Ordinance'] : []),
+function buildDrilldownExportColumns(
+  rows: StudentRecord[],
+  ctxCode?: SubjectCode,
+): ExportColumnDef[] {
+  const codes = getDatasetSubjectCodes(rows);
+  const cols: ExportColumnDef[] = [
+    { id: 'seatNo', label: 'Seat No', group: 'Student Details' },
+    { id: 'spId', label: 'SP ID', group: 'Student Details' },
+    { id: 'name', label: 'Student Name', group: 'Student Details' },
+    { id: 'group', label: 'Group', group: 'Student Details' },
+    { id: 'gender', label: 'Gender', group: 'Student Details' },
+    { id: 'batch', label: 'Batch', group: 'Student Details' },
+    { id: 'examType', label: 'Exam Type', group: 'Student Details' },
+    { id: 'result', label: 'Result', group: 'Student Details' },
+
+    { id: 'sgpa', label: 'SGPA', group: 'Overall Scores' },
+    { id: 'sgpaDelta', label: 'SGPA Delta', group: 'Overall Scores' },
+    { id: 'extTotal', label: 'External Total', group: 'Overall Scores' },
+    { id: 'intTotal', label: 'Internal Total', group: 'Overall Scores' },
+    { id: 'examTotal', label: 'Total', group: 'Overall Scores' },
+    { id: 'percentage', label: '%', group: 'Overall Scores' },
+    { id: 'failedSubjects', label: 'Failed Subjects', group: 'Overall Scores' },
+    { id: 'absentIn', label: 'Absent In', group: 'Overall Scores' },
+    { id: 'graceMarks', label: 'Grace Marks', group: 'Overall Scores' },
+    { id: 'ordinance', label: 'Ordinance', group: 'Overall Scores' },
   ];
+
+  if (ctxCode) {
+    cols.push(
+      { id: `ctx_ext`, label: `${ctxCode} Ext`, group: `Active Subject (${ctxCode})` },
+      { id: `ctx_int`, label: `${ctxCode} Int`, group: `Active Subject (${ctxCode})` },
+      { id: `ctx_gap`, label: `${ctxCode} Ext-Int`, group: `Active Subject (${ctxCode})` },
+      { id: `ctx_total`, label: `${ctxCode} Total`, group: `Active Subject (${ctxCode})` },
+      { id: `ctx_pct`, label: `${ctxCode} %`, group: `Active Subject (${ctxCode})` },
+      { id: `ctx_grade`, label: `${ctxCode} Grade`, group: `Active Subject (${ctxCode})` },
+      { id: `ctx_status`, label: `${ctxCode} Status`, group: `Active Subject (${ctxCode})` },
+    );
+  }
+
+  for (const code of codes) {
+    cols.push(
+      { id: `sub_${code}_total`, label: `${code} Total`, group: 'All Subjects' },
+      { id: `sub_${code}_pct`, label: `${code} %`, group: 'All Subjects' },
+    );
+  }
+
+  return cols;
+}
+
+function getExportCellValue(
+  s: StudentRecord,
+  colId: string,
+  ctxCode?: SubjectCode,
+  forPdf = false,
+): string {
+  const dash = forPdf ? '-' : '';
+  const d = getSgpaDelta(s);
+  switch (colId) {
+    case 'seatNo': return s.seatNo;
+    case 'spId': return s.spId;
+    case 'name': return s.name;
+    case 'group': return s.group;
+    case 'gender': return s.gender;
+    case 'batch': return s.batch;
+    case 'examType': return s.examType;
+    case 'result': return s.result;
+    case 'sgpa': return s.sgpaRaw || dash;
+    case 'sgpaDelta': return d !== null ? `${d >= 0 ? '+' : ''}${d.toFixed(2)}` : dash;
+    case 'extTotal': return s.externalTotal.raw || dash;
+    case 'intTotal': return s.internalTotal.raw || dash;
+    case 'examTotal': return s.examTotal.raw || dash;
+    case 'percentage': return s.percentage !== null ? formatPercent(s.percentage) : dash;
+    case 'failedSubjects': return s.failedSubjectsRaw || dash;
+    case 'absentIn': {
+      const sum = getAbsentSubjectSummary(s);
+      if (sum.subjectCount === 0) return dash;
+      return sum.isAll ? `All (${sum.components.join(', ')})` : `${sum.subjectCount} (${sum.components.join(', ')})`;
+    }
+    case 'graceMarks': return formatGraceText(s.graceMarks) || dash;
+    case 'ordinance': return s.ordinance || dash;
+    case 'ctx_ext': return ctxCode ? (s.subjects[ctxCode]?.ext.raw || dash) : dash;
+    case 'ctx_int': return ctxCode ? (s.subjects[ctxCode]?.int.raw || dash) : dash;
+    case 'ctx_gap': {
+      if (!ctxCode) return dash;
+      const e = s.subjects[ctxCode]?.ext.num ?? null;
+      const i = s.subjects[ctxCode]?.int.num ?? null;
+      if (e === null || i === null) return dash;
+      const g = e - i;
+      return g >= 0 ? `+${g}` : String(g);
+    }
+    case 'ctx_total': return ctxCode ? (s.subjects[ctxCode]?.total.raw || dash) : dash;
+    case 'ctx_pct': {
+      const p = ctxCode ? s.subjects[ctxCode]?.percentage ?? null : null;
+      return p !== null ? formatPercent(p) : dash;
+    }
+    case 'ctx_grade': return ctxCode ? (s.subjects[ctxCode]?.grade || dash) : dash;
+    case 'ctx_status': return ctxCode ? (s.subjects[ctxCode]?.status || dash) : dash;
+    default: {
+      const m = colId.match(/^sub_(.+)_(total|pct)$/);
+      if (m) {
+        const sub = s.subjects[m[1] as SubjectCode];
+        if (!sub) return dash;
+        if (m[2] === 'total') return sub.total.raw || dash;
+        return sub.percentage !== null ? formatPercent(sub.percentage) : dash;
+      }
+      return dash;
+    }
+  }
+}
+
+function exportDrilldownCsv(
+  title: string,
+  rows: StudentRecord[],
+  colDefs: ExportColumnDef[],
+  selectedIds: string[],
+  ctxCode?: SubjectCode,
+) {
+  const chosen = selectedIds
+    .map((id) => colDefs.find((c) => c.id === id))
+    .filter((c): c is ExportColumnDef => Boolean(c));
   const lines = [
-    headers.map(escapeCsv).join(','),
-    ...rows.map((s) => {
-      const d = getSgpaDelta(s);
-      return [
-        s.seatNo,
-        s.spId,
-        s.name,
-        s.group,
-        s.gender,
-        s.sgpaRaw || '',
-        d !== null ? `${d >= 0 ? '+' : ''}${d.toFixed(2)}` : '',
-        s.examTotal.raw || '',
-        s.percentage !== null ? `${s.percentage.toFixed(2)}%` : '',
-        s.result,
-        ...(hasGraceOrOrd ? [formatGraceText(s.graceMarks), s.ordinance] : []),
-      ]
-        .map(escapeCsv)
-        .join(',');
-    }),
+    chosen.map((c) => escapeCsv(c.label)).join(','),
+    ...rows.map((s) =>
+      chosen.map((c) => escapeCsv(getExportCellValue(s, c.id, ctxCode, false))).join(','),
+    ),
   ];
   const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
@@ -62,42 +165,33 @@ function exportDrilldownCsv(title: string, rows: StudentRecord[]) {
   URL.revokeObjectURL(url);
 }
 
-function exportDrilldownPdf(title: string, subtitle: string | undefined, rows: StudentRecord[]) {
+function exportDrilldownPdf(
+  title: string,
+  subtitle: string | undefined,
+  rows: StudentRecord[],
+  colDefs: ExportColumnDef[],
+  selectedIds: string[],
+  ctxCode?: SubjectCode,
+) {
+  const chosen = selectedIds
+    .map((id) => colDefs.find((c) => c.id === id))
+    .filter((c): c is ExportColumnDef => Boolean(c));
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
   doc.setFontSize(14);
   doc.text(title, 36, 36);
   doc.setFontSize(9);
   doc.setTextColor(100);
-  const meta = [subtitle, `${rows.length} students`, `Generated ${new Date().toLocaleDateString()}`]
+  const meta = [subtitle, `${rows.length} students`, `${chosen.length} columns`, `Generated ${new Date().toLocaleDateString()}`]
     .filter(Boolean)
     .join(' · ');
   doc.text(meta, 36, 52);
 
-  const hasGraceOrOrd = rows.some((s) => s.graceMarks.trim() !== '' || s.ordinance.trim() !== '');
   autoTable(doc, {
     startY: 64,
-    head: [[
-      'Seat No', 'SP ID', 'Student Name', 'Group', 'Gender', 'SGPA', 'SGPA Δ', 'Total', '%', 'Result',
-      ...(hasGraceOrOrd ? ['Grace Marks', 'Ordinance'] : []),
-    ]],
-    body: rows.map((s) => {
-      const d = getSgpaDelta(s);
-      return [
-        s.seatNo,
-        s.spId,
-        s.name,
-        s.group,
-        s.gender,
-        s.sgpaRaw || '—',
-        d !== null ? `${d >= 0 ? '+' : ''}${d.toFixed(2)}` : '—',
-        s.examTotal.raw || '—',
-        formatPercent(s.percentage),
-        s.result,
-        ...(hasGraceOrOrd ? [formatGraceText(s.graceMarks) || '—', s.ordinance || '—'] : []),
-      ];
-    }),
-    styles: { fontSize: 8, cellPadding: 4 },
-    headStyles: { fillColor: [37, 99, 235] },
+    head: [chosen.map((c) => c.label)],
+    body: rows.map((s) => chosen.map((c) => getExportCellValue(s, c.id, ctxCode, true))),
+    styles: { fontSize: chosen.length > 12 ? 6.5 : 8, cellPadding: 3.5 },
+    headStyles: { fillColor: [30, 36, 43] },
     margin: { left: 36, right: 36 },
   });
 
@@ -130,6 +224,8 @@ export function DrilldownModal({
   const [genderFilter, setGenderFilter] = useState('');
   const [resultFilter, setResultFilter] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('default');
+  const [openAbsentSeat, setOpenAbsentSeat] = useState<string | null>(null);
+  const [exportFormat, setExportFormat] = useState<'csv' | 'pdf' | null>(null);
 
   useEffect(() => {
     setSearch('');
@@ -137,6 +233,8 @@ export function DrilldownModal({
     setGenderFilter('');
     setResultFilter('');
     setSortBy('default');
+    setOpenAbsentSeat(null);
+    setExportFormat(null);
   }, [drilldown]);
 
   const baseMatched = useMemo(() => {
@@ -211,14 +309,55 @@ export function DrilldownModal({
   }, [baseMatched, search, groupFilter, genderFilter, resultFilter, sortBy]);
 
   const hasLocalFilter = Boolean(search.trim() || groupFilter || genderFilter || resultFilter || sortBy !== 'default');
+  const ctx: DrilldownContext | undefined = drilldown?.context;
+  const ctxCode = ctx?.subjectCode as SubjectCode | undefined;
+
   const showDeltaCol = useMemo(
-    () => matched.some((s) => getSgpaDelta(s) !== null),
-    [matched],
+    () => !ctx && matched.some((s) => getSgpaDelta(s) !== null),
+    [ctx, matched],
   );
+  const showAbsentCol = useMemo(() => {
+    if (ctx?.type === 'absent') return true;
+    if (ctx) return false;
+    const titleLower = (drilldown?.title ?? '').trim().toLowerCase();
+    if (titleLower === 'all students') return false;
+    return matched.some((s) => {
+      const r = s.result.trim().toUpperCase();
+      return (
+        (r === 'FAIL' || r === 'ABSENT' || r === 'WITHDRAWN') &&
+        getAbsentSubjectComponents(s).length > 0
+      );
+    });
+  }, [ctx, drilldown?.title, matched]);
   const showGraceCols = useMemo(
-    () => matched.some((s) => s.graceMarks.trim() !== '' || s.ordinance.trim() !== ''),
-    [matched],
+    () =>
+      ctx?.type === 'grace' ||
+      (!ctx && matched.some((s) => s.graceMarks.trim() !== '' || s.ordinance.trim() !== '')),
+    [ctx, matched],
   );
+
+  const exportColumns = useMemo(
+    () => buildDrilldownExportColumns(matched, ctxCode),
+    [matched, ctxCode],
+  );
+
+  const defaultExportColumnIds = useMemo(() => {
+    const ids = ['seatNo', 'spId', 'name', 'group', 'gender'];
+    if (ctx && ctxCode) {
+      if (ctx.type === 'ext') ids.push('ctx_ext', 'ctx_total', 'ctx_pct');
+      else if (ctx.type === 'int') ids.push('ctx_int', 'ctx_total', 'ctx_pct');
+      else if (ctx.type === 'gap') ids.push('ctx_ext', 'ctx_int', 'ctx_gap');
+      else ids.push('ctx_total', 'ctx_pct', 'ctx_grade');
+    } else {
+      ids.push('sgpa');
+      if (showDeltaCol) ids.push('sgpaDelta');
+      ids.push('examTotal', 'percentage');
+    }
+    ids.push('result');
+    if (showAbsentCol) ids.push('absentIn');
+    if (showGraceCols) ids.push('graceMarks', 'ordinance');
+    return ids;
+  }, [ctx, ctxCode, showDeltaCol, showAbsentCol, showGraceCols]);
 
   return (
     <Modal
@@ -329,7 +468,7 @@ export function DrilldownModal({
           <button
             type="button"
             disabled={matched.length === 0}
-            onClick={() => exportDrilldownCsv(drilldown?.title ?? 'students', matched)}
+            onClick={() => setExportFormat('csv')}
             className="inline-flex items-center gap-1 rounded-xl border border-[#d7ddd0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1e242b] hover:bg-[#eaeee6] disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             <Download className="h-3.5 w-3.5" />
@@ -339,13 +478,7 @@ export function DrilldownModal({
           <button
             type="button"
             disabled={matched.length === 0}
-            onClick={() =>
-              exportDrilldownPdf(
-                drilldown?.title ?? 'Students',
-                drilldown?.subtitle,
-                matched,
-              )
-            }
+            onClick={() => setExportFormat('pdf')}
             className="inline-flex items-center gap-1 rounded-xl border border-transparent bg-[#1e242b] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#2c343e] disabled:opacity-50 dark:border-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700"
           >
             <FileText className="h-3.5 w-3.5" />
@@ -366,17 +499,56 @@ export function DrilldownModal({
                 <th className="whitespace-nowrap px-3 py-2.5">Student Name</th>
                 <th className="whitespace-nowrap px-3 py-2.5">Group</th>
                 <th className="whitespace-nowrap px-3 py-2.5">Gender</th>
-                <th className="whitespace-nowrap px-3 py-2.5 text-right">SGPA</th>
-                {showDeltaCol && <th className="whitespace-nowrap px-3 py-2.5 text-right">SGPA Δ</th>}
-                <th className="whitespace-nowrap px-3 py-2.5 text-right">Total</th>
-                <th className="whitespace-nowrap px-3 py-2.5 text-right">%</th>
+                {ctx && ctxCode ? (
+                  <>
+                    {ctx.type === 'ext' && (
+                      <>
+                        <th className="whitespace-nowrap px-3 py-2.5 text-right">{ctxCode} Ext</th>
+                        <th className="whitespace-nowrap px-3 py-2.5 text-right">{ctxCode} Total</th>
+                        <th className="whitespace-nowrap px-3 py-2.5 text-right">{ctxCode} %</th>
+                      </>
+                    )}
+                    {ctx.type === 'int' && (
+                      <>
+                        <th className="whitespace-nowrap px-3 py-2.5 text-right">{ctxCode} Int</th>
+                        <th className="whitespace-nowrap px-3 py-2.5 text-right">{ctxCode} Total</th>
+                        <th className="whitespace-nowrap px-3 py-2.5 text-right">{ctxCode} %</th>
+                      </>
+                    )}
+                    {ctx.type === 'gap' && (
+                      <>
+                        <th className="whitespace-nowrap px-3 py-2.5 text-right">{ctxCode} Ext</th>
+                        <th className="whitespace-nowrap px-3 py-2.5 text-right">{ctxCode} Int</th>
+                        <th className="whitespace-nowrap px-3 py-2.5 text-right">Ext − Int</th>
+                      </>
+                    )}
+                    {(ctx.type === 'subject' || ctx.type === 'grace' || ctx.type === 'absent') && (
+                      <>
+                        <th className="whitespace-nowrap px-3 py-2.5 text-right">{ctxCode} Total</th>
+                        <th className="whitespace-nowrap px-3 py-2.5 text-right">{ctxCode} %</th>
+                        <th className="whitespace-nowrap px-3 py-2.5 text-center">Grade</th>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <th className="whitespace-nowrap px-3 py-2.5 text-right">SGPA</th>
+                    {showDeltaCol && <th className="whitespace-nowrap px-3 py-2.5 text-right">SGPA Δ</th>}
+                    <th className="whitespace-nowrap px-3 py-2.5 text-right">Total</th>
+                    <th className="whitespace-nowrap px-3 py-2.5 text-right">%</th>
+                  </>
+                )}
                 <th className="whitespace-nowrap px-3 py-2.5 text-center">Result</th>
+                {showAbsentCol && <th className="whitespace-nowrap px-3 py-2.5 text-center">Absent In</th>}
                 {showGraceCols && <th className="whitespace-nowrap px-3 py-2.5">Grace / Ordinance</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#e6ebe0] dark:divide-slate-800">
               {matched.map((s) => {
                 const delta = getSgpaDelta(s);
+                const rUpper = s.result.trim().toUpperCase();
+                const canShowAbsent = rUpper === 'FAIL' || rUpper === 'ABSENT' || rUpper === 'WITHDRAWN';
+                const absentSummary = showAbsentCol && canShowAbsent ? getAbsentSubjectSummary(s) : null;
                 return (
                 <tr
                   key={s.seatNo}
@@ -395,31 +567,124 @@ export function DrilldownModal({
                     <GroupBadge group={s.group} />
                   </td>
                   <td className="px-3 py-2">{s.gender}</td>
-                  <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                    {s.sgpaRaw || '—'}
-                  </td>
-                  {showDeltaCol && (
-                    <td className="px-3 py-2 text-right font-bold tabular-nums whitespace-nowrap">
-                      {delta === null ? (
-                        <span className="font-normal text-slate-400">—</span>
-                      ) : delta > 0 ? (
-                        <span className="text-emerald-700 dark:text-emerald-400">
-                          +{delta.toFixed(2)}
-                        </span>
-                      ) : delta < 0 ? (
-                        <span className="text-red-600 dark:text-rose-400">
-                          {delta.toFixed(2)}
-                        </span>
-                      ) : (
-                        <span className="text-slate-500">0.00</span>
+                  {ctx && ctxCode ? (() => {
+                    const sub = s.subjects[ctxCode];
+                    const extN = sub?.ext.num ?? null;
+                    const intN = sub?.int.num ?? null;
+                    const gapN = extN !== null && intN !== null ? extN - intN : null;
+                    if (ctx.type === 'ext') {
+                      return (
+                        <>
+                          <td className="px-3 py-2 text-right font-bold tabular-nums text-[#5880da] dark:text-sky-400">{sub?.ext.raw || '—'}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{sub?.total.raw || '—'}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{formatPercent(sub?.percentage ?? null)}</td>
+                        </>
+                      );
+                    }
+                    if (ctx.type === 'int') {
+                      return (
+                        <>
+                          <td className="px-3 py-2 text-right font-bold tabular-nums text-[#5880da] dark:text-sky-400">{sub?.int.raw || '—'}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{sub?.total.raw || '—'}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{formatPercent(sub?.percentage ?? null)}</td>
+                        </>
+                      );
+                    }
+                    if (ctx.type === 'gap') {
+                      return (
+                        <>
+                          <td className="px-3 py-2 text-right tabular-nums">{sub?.ext.raw || '—'}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{sub?.int.raw || '—'}</td>
+                          <td className="px-3 py-2 text-right font-bold tabular-nums">
+                            {gapN === null ? (
+                              <span className="font-normal text-slate-400">—</span>
+                            ) : (
+                              <span className={gapN >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
+                                {gapN >= 0 ? `+${gapN}` : gapN}
+                              </span>
+                            )}
+                          </td>
+                        </>
+                      );
+                    }
+                    return (
+                      <>
+                        <td className="px-3 py-2 text-right font-bold tabular-nums">
+                          {sub?.total.raw || '—'}{sub ? ` / ${sub.maxMarks}` : ''}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums">{formatPercent(sub?.percentage ?? null)}</td>
+                        <td className="px-3 py-2 text-center font-semibold">{sub?.grade || '—'}</td>
+                      </>
+                    );
+                  })() : (
+                    <>
+                      <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                        {s.sgpaRaw || '—'}
+                      </td>
+                      {showDeltaCol && (
+                        <td className="px-3 py-2 text-right font-bold tabular-nums whitespace-nowrap">
+                          {delta === null ? (
+                            <span className="font-normal text-slate-400">—</span>
+                          ) : delta > 0 ? (
+                            <span className="text-emerald-700 dark:text-emerald-400">
+                              +{delta.toFixed(2)}
+                            </span>
+                          ) : delta < 0 ? (
+                            <span className="text-red-600 dark:text-rose-400">
+                              {delta.toFixed(2)}
+                            </span>
+                          ) : (
+                            <span className="text-slate-500">0.00</span>
+                          )}
+                        </td>
                       )}
-                    </td>
+                      <td className="px-3 py-2 text-right tabular-nums">{s.examTotal.raw || '—'}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{formatPercent(s.percentage)}</td>
+                    </>
                   )}
-                  <td className="px-3 py-2 text-right tabular-nums">{s.examTotal.raw || '—'}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatPercent(s.percentage)}</td>
                   <td className="px-3 py-2 text-center">
                     <ResultBadge result={s.result} />
                   </td>
+                  {showAbsentCol && (
+                    <td className="relative px-3 py-2 text-center text-[11px] whitespace-nowrap">
+                      {absentSummary && absentSummary.subjectCount > 0 ? (
+                        <div className="group relative inline-block">
+                          <button
+                            type="button"
+                            title={absentSummary.components.join(', ')}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenAbsentSeat((prev) => (prev === s.seatNo ? null : s.seatNo));
+                            }}
+                            className="inline-flex min-w-[2.25rem] items-center justify-center rounded-full bg-[#f5d64e]/85 px-2.5 py-0.5 text-[11px] font-bold text-[#1e242b] transition-colors hover:bg-[#f5d64e] dark:bg-amber-900/60 dark:text-amber-200 dark:hover:bg-amber-800/80"
+                          >
+                            {absentSummary.label}
+                          </button>
+
+                          {/* Shows on hover OR click */}
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className={`absolute bottom-7 right-0 z-50 w-56 rounded-xl border border-white/80 bg-[#f7f9f5]/70 p-2.5 text-left text-[11px] shadow-[0_12px_32px_rgba(15,23,42,0.16),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/15 dark:bg-slate-900/65 dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] ${
+                              openAbsentSeat === s.seatNo
+                                ? 'block'
+                                : 'pointer-events-none hidden group-hover:block'
+                            }`}
+                          >
+                            <div className="mb-1 flex items-center justify-between font-bold text-[#1e242b] dark:text-slate-100">
+                              <span>
+                                Absent in {absentSummary.isAll ? `All (${absentSummary.totalSubjects})` : `${absentSummary.subjectCount} subject${absentSummary.subjectCount === 1 ? '' : 's'}`}
+                              </span>
+                            </div>
+                            <div className="whitespace-normal leading-relaxed text-[#5c6670] dark:text-slate-300">
+                              {absentSummary.components.join(', ')}
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+                  )}
                   {showGraceCols && (
                     <td className="px-3 py-2 text-[11px] whitespace-nowrap">
                       {s.graceMarks.trim() && (
@@ -447,6 +712,34 @@ export function DrilldownModal({
           </table>
         </div>
       )}
+      <ExportColumnPickerModal
+        open={exportFormat !== null}
+        format={exportFormat ?? 'csv'}
+        title={`${drilldown?.title ?? 'Students'} (${matched.length} rows)`}
+        columns={exportColumns}
+        defaultColumnIds={defaultExportColumnIds}
+        onClose={() => setExportFormat(null)}
+        onConfirm={(selectedIds) => {
+          if (exportFormat === 'csv') {
+            exportDrilldownCsv(
+              drilldown?.title ?? 'students',
+              matched,
+              exportColumns,
+              selectedIds,
+              ctxCode,
+            );
+          } else if (exportFormat === 'pdf') {
+            exportDrilldownPdf(
+              drilldown?.title ?? 'Students',
+              drilldown?.subtitle,
+              matched,
+              exportColumns,
+              selectedIds,
+              ctxCode,
+            );
+          }
+        }}
+      />
     </Modal>
   );
 }

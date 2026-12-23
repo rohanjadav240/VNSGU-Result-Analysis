@@ -13,6 +13,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { StudentsPage } from './pages/StudentsPage';
 import { StudentProfilePage } from './pages/StudentProfilePage';
 import { SubjectAnalysisPage } from './pages/SubjectAnalysisPage';
+import { MarksAnalysisPage } from './pages/MarksAnalysisPage';
 import { ToppersPage } from './pages/ToppersPage';
 import { FailAtRiskPage } from './pages/FailAtRiskPage';
 import { ComparePage } from './pages/ComparePage';
@@ -220,6 +221,13 @@ export default function App() {
           )}
           {activePage === 'subjects' && (
             <SubjectAnalysisPage
+              onNavigate={navigateFromSection}
+              onSelectStudent={handleSelectStudent}
+              onOpenDrilldown={setDrilldown}
+            />
+          )}
+          {activePage === 'marks' && (
+            <MarksAnalysisPage
               onNavigate={navigateFromSection}
               onSelectStudent={handleSelectStudent}
               onOpenDrilldown={setDrilldown}
