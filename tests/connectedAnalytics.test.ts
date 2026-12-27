@@ -148,4 +148,18 @@ describe('connectedAnalytics', () => {
     expect(male.toppers.map((t) => t.name)).toEqual(['LOWER PCT', 'HIGHER PCT']);
     expect(male.topperScore).toBe('9.00 SGPA');
   });
+
+  it('normalizes category aliases (SEBC(OBC)/OBC -> SEBC, OPEN/GEN -> GENERAL)', () => {
+    const students: StudentRecord[] = [
+      makeStudent({ rowIndex: 0, seatNo: '1', name: 'A', extraFields: { CATEGORY: 'SEBC(OBC)' } }),
+      makeStudent({ rowIndex: 1, seatNo: '2', name: 'B', extraFields: { CATEGORY: 'SEBC' } }),
+      makeStudent({ rowIndex: 2, seatNo: '3', name: 'C', extraFields: { CATEGORY: 'OPEN' } }),
+      makeStudent({ rowIndex: 3, seatNo: '4', name: 'D', extraFields: { CATEGORY: 'GENERAL' } }),
+    ];
+    const res = computeConnectedAnalytics(students, ['CATEGORY']);
+    expect(res.categoryStats.map((c) => ({ label: c.label, count: c.count }))).toEqual([
+      { label: 'SEBC', count: 2 },
+      { label: 'GENERAL', count: 2 },
+    ]);
+  });
 });

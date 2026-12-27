@@ -65,9 +65,22 @@ export interface ConnectedAnalyticsSummary {
   analyzableColumns: string[];
 }
 
-function getSegmentValue(s: StudentRecord, raw: string): string {
+/** Normalize category aliases so e.g. SEBC(OBC)/OBC merge into SEBC and OPEN/GEN merge into GENERAL. */
+export function normalizeCategoryValue(raw: string): string {
+  const cleaned = (raw ?? '').replace(/\s+/g, ' ').trim().toUpperCase();
+  if (!cleaned) return '';
+  const compact = cleaned.replace(/[^A-Z0-9]/g, '');
+  if (compact === 'SEBCOBC' || compact === 'OBCSEBC' || compact === 'OBC' || compact === 'SEBC') return 'SEBC';
+  if (compact === 'OPEN' || compact === 'GEN' || compact === 'GENERALOPEN' || compact === 'GENERAL') return 'GENERAL';
+  if (compact === 'SC') return 'SC';
+  if (compact === 'ST') return 'ST';
+  if (compact === 'EWS') return 'EWS';
+  return cleaned;
+}
+
+export function getSegmentValue(s: StudentRecord, raw: string, isCategory = false): string {
   const cleaned = (raw ?? '').replace(/\s+/g, ' ').trim();
-  if (cleaned) return cleaned.toUpperCase();
+  if (cleaned) return isCategory ? normalizeCategoryValue(cleaned) : cleaned.toUpperCase();
   const res = String(s.result ?? '').toUpperCase();
   const matchStatus = (s.extraFields?.['MATCH STATUS'] ?? '').trim().toUpperCase();
   if (matchStatus === 'ATKT' || res === 'ATKT') return 'ATKT';
@@ -75,7 +88,7 @@ function getSegmentValue(s: StudentRecord, raw: string): string {
   return 'Not Specified';
 }
 
-function normalizeGender(raw: string): string {
+export function normalizeGender(raw: string): string {
   const u = (raw ?? '').trim().toUpperCase();
   if (!u) return 'Not Specified';
   if (u === 'F' || u.startsWith('FEM')) return 'Female';
@@ -315,7 +328,7 @@ export function computeConnectedAnalytics(
   const getGender = (s: StudentRecord) =>
     normalizeGender(s.gender || (detectedGenderCol ? s.extraFields?.[detectedGenderCol] ?? '' : ''));
   const getCategory = (s: StudentRecord) =>
-    getSegmentValue(s, detectedCategoryCol ? s.extraFields?.[detectedCategoryCol] ?? '' : '');
+    getSegmentValue(s, detectedCategoryCol ? s.extraFields?.[detectedCategoryCol] ?? '' : '', true);
 
   const genderStats = buildGroupMetrics(students, getGender);
 

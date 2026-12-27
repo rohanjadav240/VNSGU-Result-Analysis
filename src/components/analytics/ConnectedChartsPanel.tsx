@@ -2,28 +2,14 @@ import { useMemo } from 'react';
 import type { EChartsCoreOption } from 'echarts';
 import type { ParsedDataset, StudentRecord } from '../../types/student';
 import type { DrilldownState } from '../../types/filters';
-import { computeConnectedAnalytics } from '../../lib/merger/connectedAnalytics';
+import {
+  computeConnectedAnalytics,
+  getSegmentValue as getSeg,
+  normalizeGender as normGender,
+} from '../../lib/merger/connectedAnalytics';
 import { useTheme } from '../../context/ThemeContext';
 import { EChartWrapper } from '../charts/EChartWrapper';
 import { Card } from '../ui';
-
-function getSeg(s: StudentRecord, raw: string): string {
-  const cleaned = (raw ?? '').replace(/\s+/g, ' ').trim();
-  if (cleaned) return cleaned.toUpperCase();
-  const res = String(s.result ?? '').toUpperCase();
-  const ms = (s.extraFields?.['MATCH STATUS'] ?? '').trim().toUpperCase();
-  if (ms === 'ATKT' || res === 'ATKT') return 'ATKT';
-  if (ms === 'WITHDRAWN' || res === 'WITHDRAWN') return 'WITHDRAWN';
-  return 'Not Specified';
-}
-
-function normGender(raw: string): string {
-  const u = (raw ?? '').trim().toUpperCase();
-  if (!u) return 'Not Specified';
-  if (u === 'F' || u.startsWith('FEM')) return 'Female';
-  if (u === 'M' || u.startsWith('MAL')) return 'Male';
-  return u;
-}
 
 function ChartCard({
   title,
@@ -422,7 +408,7 @@ export function ConnectedChartsPanel({
           onChartClick={(raw) => {
             const p = raw as { name?: string };
             if (!p.name || !analytics.detectedCategoryCol) return;
-            const list = dataset.students.filter((s) => getSeg(s, s.extraFields?.[analytics.detectedCategoryCol!] ?? '') === p.name);
+            const list = dataset.students.filter((s) => getSeg(s, s.extraFields?.[analytics.detectedCategoryCol!] ?? '', true) === p.name);
             openList(`${p.name} — Category`, analytics.detectedCategoryCol, list, analytics.detectedCategoryCol);
           }}
         />
@@ -435,7 +421,7 @@ export function ConnectedChartsPanel({
           onChartClick={(raw) => {
             const p = raw as { name?: string };
             if (!p.name || !analytics.detectedCategoryCol) return;
-            const list = dataset.students.filter((s) => getSeg(s, s.extraFields?.[analytics.detectedCategoryCol!] ?? '') === p.name);
+            const list = dataset.students.filter((s) => getSeg(s, s.extraFields?.[analytics.detectedCategoryCol!] ?? '', true) === p.name);
             openList(`${p.name} — Category`, analytics.detectedCategoryCol, list, analytics.detectedCategoryCol);
           }}
         />

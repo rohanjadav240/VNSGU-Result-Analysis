@@ -192,22 +192,100 @@ function exportDrilldownPdf(
     .map((id) => colDefs.find((c) => c.id === id))
     .filter((c): c is ExportColumnDef => Boolean(c));
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const marginX = 28;
+
+  // Branded dark top banner
+  doc.setFillColor(30, 36, 43);
+  doc.rect(0, 0, pageWidth, 56, 'F');
+  // Blue accent stripe
+  doc.setFillColor(88, 128, 218);
+  doc.rect(0, 56, pageWidth, 3, 'F');
+
+  doc.setTextColor(255, 255, 255);
   doc.setFontSize(14);
-  doc.text(title, 36, 36);
-  doc.setFontSize(9);
-  doc.setTextColor(100);
+  doc.setFont('helvetica', 'bold');
+  doc.text(title, marginX, 26);
+
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(203, 213, 225);
   const meta = [subtitle, `${rows.length} students`, `${chosen.length} columns`, `Generated ${new Date().toLocaleDateString()}`]
     .filter(Boolean)
-    .join(' · ');
-  doc.text(meta, 36, 52);
+    .join('  •  ');
+  doc.text(meta, marginX, 43);
+
+  // Compact KPI summary strip
+  const passed = rows.filter((r) => String(r.result).toUpperCase() === 'PASS').length;
+  const failed = rows.filter((r) => String(r.result).toUpperCase() === 'FAIL').length;
+  const passPct = rows.length > 0 ? ((passed / rows.length) * 100).toFixed(1) : '0.0';
+  const sgpas = rows.map((r) => r.sgpaNum).filter((v): v is number => v !== null);
+  const avgSgpa = sgpas.length > 0 ? (sgpas.reduce((a, b) => a + b, 0) / sgpas.length).toFixed(2) : '—';
+
+  doc.setFillColor(241, 245, 249);
+  doc.roundedRect(marginX, 68, pageWidth - marginX * 2, 22, 4, 4, 'F');
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(30, 36, 43);
+  doc.text(
+    `Total: ${rows.length}     |     Passed: ${passed} (${passPct}%)     |     Failed: ${failed}     |     Avg SGPA: ${avgSgpa}`,
+    marginX + 10,
+    82,
+  );
+
+  const resultColIdx = chosen.findIndex((c) => c.id === 'result');
 
   autoTable(doc, {
-    startY: 64,
+    startY: 98,
     head: [chosen.map((c) => c.label)],
     body: rows.map((s) => chosen.map((c) => getExportCellValue(s, c.id, ctxCode, true))),
-    styles: { fontSize: chosen.length > 12 ? 6.5 : 8, cellPadding: 3.5 },
-    headStyles: { fillColor: [30, 36, 43] },
-    margin: { left: 36, right: 36 },
+    styles: {
+      fontSize: chosen.length > 14 ? 6.2 : chosen.length > 10 ? 7 : 8,
+      cellPadding: chosen.length > 12 ? 3 : 4,
+      lineColor: [226, 232, 240],
+      lineWidth: 0.4,
+      textColor: [30, 41, 59],
+      valign: 'middle',
+    },
+    headStyles: {
+      fillColor: [88, 128, 218],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      halign: 'center',
+    },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252],
+    },
+    margin: { left: marginX, right: marginX, bottom: 30 },
+    didParseCell(data) {
+      if (data.section === 'body' && data.column.index === resultColIdx) {
+        const val = String(data.cell.raw ?? '').toUpperCase();
+        data.cell.styles.halign = 'center';
+        data.cell.styles.fontStyle = 'bold';
+        if (val === 'PASS') {
+          data.cell.styles.fillColor = [220, 252, 231];
+          data.cell.styles.textColor = [22, 101, 52];
+        } else if (val === 'FAIL') {
+          data.cell.styles.fillColor = [254, 226, 226];
+          data.cell.styles.textColor = [153, 27, 27];
+        } else if (val === 'ATKT') {
+          data.cell.styles.fillColor = [224, 231, 255];
+          data.cell.styles.textColor = [55, 48, 163];
+        } else if (val === 'ABSENT' || val === 'WITHDRAWN') {
+          data.cell.styles.fillColor = [254, 243, 199];
+          data.cell.styles.textColor = [146, 64, 14];
+        }
+      }
+    },
+    didDrawPage() {
+      const pageNum = doc.getNumberOfPages();
+      doc.setFontSize(7.5);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 116, 139);
+      doc.text(`Student Result Analyzer  •  Page ${pageNum}`, marginX, pageHeight - 14);
+      doc.text(new Date().toLocaleString(), pageWidth - marginX, pageHeight - 14, { align: 'right' });
+    },
   });
 
   doc.save(`${safeFileName(title)}.pdf`);
@@ -386,7 +464,14 @@ export function DrilldownModal({
   );
 
   const defaultExportColumnIds = useMemo(() => {
-    const ids = ['seatNo', 'spId', 'name', 'group', 'gender'];
+    const ids = ['seatNo', 'spId'];
+    if (idColKey) ids.push(`extra_${idColKey}`);
+    ids.push('name');
+    if (divColKey) ids.push(`extra_${divColKey}`);
+    if (extraFieldCol && extraFieldCol !== idColKey && extraFieldCol !== divColKey) {
+      ids.push(`extra_${extraFieldCol}`);
+    }
+    ids.push('group', 'gender');
     if (ctx && ctxCode) {
       if (ctx.type === 'ext') ids.push('ctx_ext', 'ctx_total', 'ctx_pct');
       else if (ctx.type === 'int') ids.push('ctx_int', 'ctx_total', 'ctx_pct');
@@ -401,7 +486,7 @@ export function DrilldownModal({
     if (showAbsentCol) ids.push('absentIn');
     if (showGraceCols) ids.push('graceMarks', 'ordinance');
     return ids;
-  }, [ctx, ctxCode, showDeltaCol, showAbsentCol, showGraceCols]);
+  }, [ctx, ctxCode, showDeltaCol, showAbsentCol, showGraceCols, idColKey, divColKey, extraFieldCol]);
 
   return (
     <Modal

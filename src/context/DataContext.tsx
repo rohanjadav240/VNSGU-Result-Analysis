@@ -104,6 +104,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       });
       setDataset(parsed);
       setPreviousDataset(null);
+      setCombineDraft(INITIAL_COMBINE_DRAFT);
       setActiveSourceId('manual');
       return parsed;
     } catch (err) {
@@ -138,6 +139,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       });
       setDataset(parsed);
       setPreviousDataset(null);
+      setCombineDraft(INITIAL_COMBINE_DRAFT);
       setActiveSourceId(item.id);
       return parsed;
     } catch (err) {
@@ -173,6 +175,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const clearData = useCallback(() => {
     setDataset(null);
     setPreviousDataset(null);
+    setCombineDraft(INITIAL_COMBINE_DRAFT);
     setActiveSourceId(null);
     setError(null);
     setProgress(0);

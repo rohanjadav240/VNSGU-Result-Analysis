@@ -7,29 +7,13 @@ import {
   type GroupMetricRow,
   buildGroupMetrics,
   computeConnectedAnalytics,
+  getSegmentValue as getSegmentVal,
+  normalizeGender as normGender,
 } from '../../lib/merger/connectedAnalytics';
 import { triggerTextDownload } from '../../lib/merger/dataMerger';
 import { Button, Card } from '../ui';
 
 type FilterMetric = 'all' | 'pass' | 'fail' | 'grace' | 'ordinance' | 'female' | 'male';
-
-function normGender(raw: string): string {
-  const u = (raw ?? '').trim().toUpperCase();
-  if (!u) return 'Not Specified';
-  if (u === 'F' || u.startsWith('FEM')) return 'Female';
-  if (u === 'M' || u.startsWith('MAL')) return 'Male';
-  return u;
-}
-
-function getSegmentVal(s: StudentRecord, raw: string): string {
-  const cleaned = (raw ?? '').replace(/\s+/g, ' ').trim();
-  if (cleaned) return cleaned.toUpperCase();
-  const res = String(s.result ?? '').toUpperCase();
-  const matchStatus = (s.extraFields?.['MATCH STATUS'] ?? '').trim().toUpperCase();
-  if (matchStatus === 'ATKT' || res === 'ATKT') return 'ATKT';
-  if (matchStatus === 'WITHDRAWN' || res === 'WITHDRAWN') return 'WITHDRAWN';
-  return 'Not Specified';
-}
 
 function filterByMetric(list: StudentRecord[], metric: FilterMetric): StudentRecord[] {
   switch (metric) {
@@ -433,7 +417,7 @@ export function ConnectedRecordsAnalytics({
   const getDivision = (s: StudentRecord) =>
     getSegmentVal(s, allAnalytics.detectedDivisionCol ? s.extraFields?.[allAnalytics.detectedDivisionCol] ?? '' : '');
   const getCategory = (s: StudentRecord) =>
-    getSegmentVal(s, analytics.detectedCategoryCol ? s.extraFields?.[analytics.detectedCategoryCol] ?? '' : '');
+    getSegmentVal(s, analytics.detectedCategoryCol ? s.extraFields?.[analytics.detectedCategoryCol] ?? '' : '', true);
   const getBlood = (s: StudentRecord) =>
     getSegmentVal(s, analytics.detectedBloodGroupCol ? s.extraFields?.[analytics.detectedBloodGroupCol] ?? '' : '');
   const getGroup = (s: StudentRecord) => s.group || 'Not Specified';

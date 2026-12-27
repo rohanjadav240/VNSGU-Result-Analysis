@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { EMPTY_GLOBAL_FILTERS, type GlobalFilters } from '../types/filters';
 import { getDatasetSubjectCodes, type StudentRecord } from '../types/student';
 import { applyGlobalFilters } from '../lib/analytics/stats';
@@ -178,6 +178,46 @@ export function FilterProvider({ children }: { children: React.ReactNode }) {
       return a.localeCompare(b);
     });
   }, [allStudents]);
+
+  // Automatically prune stale filter values when a different file with different groups/batches/results is loaded
+  useEffect(() => {
+    if (allStudents.length === 0) return;
+    setFilters((prev) => {
+      const nextGroups = prev.groups.filter((g) => availableGroups.includes(g));
+      const nextGenders = prev.genders.filter((g) => availableGenders.includes(g));
+      const nextResults = prev.results.filter((r) => availableResults.includes(r));
+      const nextBatches = prev.batches.filter((b) => availableBatches.includes(b));
+      const nextFailed = prev.failedSubjects.filter((f) => availableFailedSubjects.includes(f));
+      const nextGrades = prev.gradeFilter.filter((g) => availableGrades.includes(g));
+
+      const changed =
+        nextGroups.length !== prev.groups.length ||
+        nextGenders.length !== prev.genders.length ||
+        nextResults.length !== prev.results.length ||
+        nextBatches.length !== prev.batches.length ||
+        nextFailed.length !== prev.failedSubjects.length ||
+        nextGrades.length !== prev.gradeFilter.length;
+
+      if (!changed) return prev;
+      return {
+        ...prev,
+        groups: nextGroups,
+        genders: nextGenders,
+        results: nextResults,
+        batches: nextBatches,
+        failedSubjects: nextFailed,
+        gradeFilter: nextGrades,
+      };
+    });
+  }, [
+    allStudents.length,
+    availableGroups,
+    availableGenders,
+    availableResults,
+    availableBatches,
+    availableFailedSubjects,
+    availableGrades,
+  ]);
 
   const filteredStudents = useMemo(
     () => applyGlobalFilters(allStudents, filters),

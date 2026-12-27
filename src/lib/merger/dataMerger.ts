@@ -1273,10 +1273,14 @@ export function exportMergedDatasetCsv(dataset: ParsedDataset, fileName = 'combi
   triggerTextDownload(lines.join('\r\n'), fileName);
 }
 
-/** Export a merged ParsedDataset to Excel (.xlsx) preserving IDs as text. */
+import { computeConnectedAnalytics } from './connectedAnalytics';
+
+/** Export a merged ParsedDataset to a professionally styled Excel (.xlsx) workbook with a Summary sheet. */
 export async function exportMergedDatasetExcel(dataset: ParsedDataset, fileName = 'combined_result_data.xlsx') {
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('Combined Data');
+  wb.creator = 'Result Analyzer';
+  wb.created = new Date();
+
   const extraCols = dataset.summary.extraColumns ?? [];
   const coreHeaders = [
     'Seat No',
@@ -1296,11 +1300,76 @@ export async function exportMergedDatasetExcel(dataset: ParsedDataset, fileName 
     'Failed Subjects',
   ];
   const headers = [...coreHeaders, ...extraCols];
-  const headerRow = ws.addRow(headers);
-  headerRow.font = { bold: true };
+  const totalCols = headers.length;
+  const students = dataset.students;
+  const passedCount = students.filter((s) => String(s.result).toUpperCase() === 'PASS').length;
+  const failedCount = students.filter((s) => String(s.result).toUpperCase() === 'FAIL').length;
+  const passPct = students.length > 0 ? ((passedCount / students.length) * 100).toFixed(1) : '0.0';
 
-  for (const s of dataset.students) {
-    const row = ws.addRow([
+  const ws = wb.addWorksheet('Combined Data', {
+    views: [{ state: 'frozen', xSplit: 3, ySplit: 4 }],
+  });
+
+  // Row 1: Branded Title Banner
+  ws.mergeCells(1, 1, 1, totalCols);
+  const titleCell = ws.getCell(1, 1);
+  titleCell.value = 'Combined Student Result Report';
+  titleCell.font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } };
+  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E242B' } };
+  titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  ws.getRow(1).height = 30;
+
+  // Row 2: Subtitle / Metadata Bar
+  ws.mergeCells(2, 1, 2, totalCols);
+  const metaCell = ws.getCell(2, 1);
+  metaCell.value = `Total: ${students.length} students   |   Passed: ${passedCount} (${passPct}%)   |   Failed: ${failedCount}   |   Extra Columns: ${extraCols.length}   |   Generated: ${new Date().toLocaleDateString()}`;
+  metaCell.font = { size: 9.5, color: { argb: 'FF334155' } };
+  metaCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF2FF' } };
+  metaCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  ws.getRow(2).height = 20;
+
+  // Row 3: Blank spacer
+  ws.getRow(3).height = 6;
+
+  // Row 4: Styled Header Row
+  const headerRow = ws.addRow(headers);
+  headerRow.height = 24;
+  headerRow.eachCell((cell) => {
+    cell.font = { bold: true, size: 9.5, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF5880DA' } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    cell.border = {
+      top: { style: 'thin', color: { argb: 'FF4169C4' } },
+      bottom: { style: 'medium', color: { argb: 'FF1E242B' } },
+      left: { style: 'thin', color: { argb: 'FF6B91E4' } },
+      right: { style: 'thin', color: { argb: 'FF6B91E4' } },
+    };
+  });
+
+  ws.autoFilter = {
+    from: { row: 4, column: 1 },
+    to: { row: 4 + students.length, column: totalCols },
+  };
+
+  // Columns whose values should be stored as text (@) so Excel never uses scientific notation
+  const textColIndexes = new Set<number>([1, 2]);
+  extraCols.forEach((col, i) => {
+    if (/(?:ID|ENROLL|ABC|PHONE|MOBILE|CONTACT|AADHAR|NO\.?)/i.test(col)) {
+      textColIndexes.add(coreHeaders.length + i + 1);
+    }
+  });
+
+  const thinBorder = {
+    top: { style: 'thin' as const, color: { argb: 'FFE2E8F0' } },
+    bottom: { style: 'thin' as const, color: { argb: 'FFE2E8F0' } },
+    left: { style: 'thin' as const, color: { argb: 'FFE2E8F0' } },
+    right: { style: 'thin' as const, color: { argb: 'FFE2E8F0' } },
+  };
+
+  const maxLens = headers.map((h) => h.length);
+
+  students.forEach((s, rIdx) => {
+    const vals: Array<string | number> = [
       s.seatNo,
       s.spId,
       s.name,
@@ -1317,11 +1386,138 @@ export async function exportMergedDatasetExcel(dataset: ParsedDataset, fileName 
       s.graceMarks,
       s.failedSubjectsRaw,
       ...extraCols.map((c) => s.extraFields?.[c] ?? ''),
-    ]);
-    // Preserve Seat No & SP ID as text so Excel never uses scientific notation
-    row.getCell(1).numFmt = '@';
-    row.getCell(2).numFmt = '@';
-  }
+    ];
+    const row = ws.addRow(vals);
+    row.height = 19;
+    const isAlt = rIdx % 2 === 1;
+    const resultUpper = String(s.result).toUpperCase();
+
+    row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+      const strVal = String(vals[colNumber - 1] ?? '');
+      if (strVal.length > maxLens[colNumber - 1]) maxLens[colNumber - 1] = strVal.length;
+
+      cell.font = { size: 9.5, color: { argb: 'FF1E293B' } };
+      cell.border = thinBorder;
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal:
+          colNumber === 3 || colNumber === 15
+            ? 'left'
+            : colNumber >= 8 && colNumber <= 12
+              ? 'right'
+              : 'center',
+      };
+      if (isAlt) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+      }
+      if (textColIndexes.has(colNumber)) {
+        cell.numFmt = '@';
+      }
+      if (colNumber === 12 && typeof vals[colNumber - 1] === 'number') {
+        cell.numFmt = '0.00"%"';
+      }
+      // Color-coded Result cell
+      if (colNumber === 7) {
+        if (resultUpper === 'PASS') {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
+          cell.font = { bold: true, size: 9, color: { argb: 'FF166534' } };
+        } else if (resultUpper === 'FAIL') {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
+          cell.font = { bold: true, size: 9, color: { argb: 'FF991B1B' } };
+        } else if (resultUpper === 'ATKT') {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E7FF' } };
+          cell.font = { bold: true, size: 9, color: { argb: 'FF3730A3' } };
+        } else if (resultUpper === 'ABSENT' || resultUpper === 'WITHDRAWN') {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+          cell.font = { bold: true, size: 9, color: { argb: 'FF92400E' } };
+        }
+      }
+    });
+  });
+
+  // Auto-fit column widths cleanly
+  maxLens.forEach((len, idx) => {
+    ws.getColumn(idx + 1).width = Math.max(10, Math.min(38, len + 3));
+  });
+
+  // Sheet 2: Executive Summary Sheet
+  const analytics = computeConnectedAnalytics(students, extraCols);
+  const sumWs = wb.addWorksheet('Summary');
+  sumWs.mergeCells(1, 1, 1, 9);
+  const sTitle = sumWs.getCell(1, 1);
+  sTitle.value = 'Result & Connected Data Summary';
+  sTitle.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
+  sTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E242B' } };
+  sTitle.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  sumWs.getRow(1).height = 28;
+
+  const addSummarySection = (
+    sectionTitle: string,
+    rows: Array<{ label: string; count: number; passed: number; failed: number; passRate: number; avgSgpa: number | null; avgPct: number | null; topperName: string; topperScore: string }>,
+  ) => {
+    if (rows.length === 0) return;
+    sumWs.addRow([]);
+    const stRow = sumWs.addRow([sectionTitle]);
+    sumWs.mergeCells(stRow.number, 1, stRow.number, 9);
+    stRow.getCell(1).font = { bold: true, size: 11, color: { argb: 'FF1E242B' } };
+    stRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+    stRow.height = 22;
+
+    const hRow = sumWs.addRow(['Segment', 'Students', 'Passed', 'Failed', 'Pass %', 'Avg SGPA', 'Avg %', 'Topper', 'Top Score']);
+    hRow.height = 20;
+    hRow.eachCell((c) => {
+      c.font = { bold: true, size: 9.5, color: { argb: 'FFFFFFFF' } };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF5880DA' } };
+      c.alignment = { vertical: 'middle', horizontal: 'center' };
+    });
+
+    for (const r of rows) {
+      const dr = sumWs.addRow([
+        r.label,
+        r.count,
+        r.passed,
+        r.failed,
+        Number(r.passRate.toFixed(1)),
+        r.avgSgpa !== null ? Number(r.avgSgpa.toFixed(2)) : '',
+        r.avgPct !== null ? Number(r.avgPct.toFixed(1)) : '',
+        r.topperName,
+        r.topperScore,
+      ]);
+      dr.eachCell({ includeEmpty: true }, (c, colNum) => {
+        c.font = { size: 9.5 };
+        c.border = thinBorder;
+        c.alignment = { vertical: 'middle', horizontal: colNum === 1 || colNum === 8 ? 'left' : 'center' };
+        if (colNum === 5 || colNum === 7) c.numFmt = '0.0"%"';
+      });
+    }
+  };
+
+  addSummarySection('Overall Breakdown', [
+    {
+      label: 'All Students',
+      count: students.length,
+      passed: passedCount,
+      failed: failedCount,
+      passRate: students.length > 0 ? (passedCount / students.length) * 100 : 0,
+      avgSgpa: (() => {
+        const vals = students.map((x) => x.sgpaNum).filter((v): v is number => v !== null);
+        return vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+      })(),
+      avgPct: (() => {
+        const vals = students.map((x) => x.percentage).filter((v): v is number => v !== null);
+        return vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+      })(),
+      topperName: '—',
+      topperScore: '—',
+    },
+  ]);
+  if (analytics.divisionStats.length > 0) addSummarySection(`Division-wise (${analytics.detectedDivisionCol})`, analytics.divisionStats);
+  addSummarySection('Gender-wise', analytics.genderStats);
+  if (analytics.categoryStats.length > 0) addSummarySection(`Category-wise (${analytics.detectedCategoryCol})`, analytics.categoryStats);
+
+  [18, 11, 10, 10, 11, 11, 10, 32, 14].forEach((w, i) => {
+    sumWs.getColumn(i + 1).width = w;
+  });
 
   const buffer = await wb.xlsx.writeBuffer();
   const blob = new Blob([buffer], {

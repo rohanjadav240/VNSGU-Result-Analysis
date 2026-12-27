@@ -27,8 +27,7 @@ export const TH_PR_SUBJECT_CODES: SubjectCode[] = ['MJ1', 'MJ2', 'MJ3', 'MN1'];
 export function getDatasetSubjectCodes(students: Array<{ subjects: Partial<Record<SubjectCode, SubjectMark>> }>): SubjectCode[] {
   if (!students || students.length === 0) return SUBJECT_CODES;
   const seen = new Set<SubjectCode>();
-  const sampleLimit = Math.min(students.length, 50);
-  for (let i = 0; i < sampleLimit; i++) {
+  for (let i = 0; i < students.length; i++) {
     for (const k of Object.keys(students[i].subjects) as SubjectCode[]) {
       if (!seen.has(k)) seen.add(k);
     }
