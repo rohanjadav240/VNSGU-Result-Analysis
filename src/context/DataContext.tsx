@@ -2,6 +2,52 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import type { ParsedDataset } from '../types/student';
 import { parseResultFile } from '../lib/parser/excelParser';
 import { BUNDLED_DATASETS, DEFAULT_BUNDLED_DATASET } from '../lib/data/bundledDatasets';
+import type {
+  BaseUnmatchedAction,
+  ConflictPolicy,
+  JoinRule,
+  JoinType,
+  SecondaryUnmatchedAction,
+  TabularWorkbook,
+} from '../lib/merger/dataMerger';
+
+export interface CombineDraftState {
+  workbook: TabularWorkbook | null;
+  selectedSheetIdx: number;
+  headerRowInput: number;
+  skipDividerRows: boolean;
+  cleanErrors: boolean;
+  joinType: JoinType;
+  rules: JoinRule[];
+  conflictPolicy: ConflictPolicy;
+  selectedColumns: string[];
+  columnPrefix: string;
+  reviewTab: 'matched' | 'unmatched_base' | 'unmatched_sec';
+  baseDecisions: Record<number, BaseUnmatchedAction>;
+  secDecisions: Record<number, SecondaryUnmatchedAction>;
+  baseKeyOverrides: Record<number, Record<string, string>>;
+  secKeyOverrides: Record<number, Record<string, string>>;
+  appliedBanner: string | null;
+}
+
+export const INITIAL_COMBINE_DRAFT: CombineDraftState = {
+  workbook: null,
+  selectedSheetIdx: 0,
+  headerRowInput: 1,
+  skipDividerRows: true,
+  cleanErrors: true,
+  joinType: 'left',
+  rules: [],
+  conflictPolicy: 'fill_blank',
+  selectedColumns: [],
+  columnPrefix: '',
+  reviewTab: 'unmatched_base',
+  baseDecisions: {},
+  secDecisions: {},
+  baseKeyOverrides: {},
+  secKeyOverrides: {},
+  appliedBanner: null,
+};
 
 interface DataContextValue {
   dataset: ParsedDataset | null;
@@ -11,8 +57,14 @@ interface DataContextValue {
   progress: number;
   progressLabel: string;
   error: string | null;
+  combineDraft: CombineDraftState;
+  updateCombineDraft: (patch: Partial<CombineDraftState> | ((prev: CombineDraftState) => CombineDraftState)) => void;
+  resetCombineDraft: () => void;
   loadFile: (file: File) => Promise<ParsedDataset | null>;
   loadBundledDataset: (id: string) => Promise<ParsedDataset | null>;
+  replaceDataset: (next: ParsedDataset, sourceLabel?: string) => void;
+  undoDatasetChange: () => void;
+  canUndo: boolean;
   clearData: () => void;
 }
 
@@ -20,12 +72,25 @@ const DataContext = createContext<DataContextValue | null>(null);
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const [dataset, setDataset] = useState<ParsedDataset | null>(null);
+  const [previousDataset, setPreviousDataset] = useState<{ dataset: ParsedDataset; sourceId: string | null } | null>(null);
   const [activeSourceId, setActiveSourceId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [progressLabel, setProgressLabel] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [combineDraft, setCombineDraft] = useState<CombineDraftState>(INITIAL_COMBINE_DRAFT);
   const autoLoadedRef = useRef(false);
+
+  const updateCombineDraft = useCallback(
+    (patch: Partial<CombineDraftState> | ((prev: CombineDraftState) => CombineDraftState)) => {
+      setCombineDraft((prev) => (typeof patch === 'function' ? patch(prev) : { ...prev, ...patch }));
+    },
+    [],
+  );
+
+  const resetCombineDraft = useCallback(() => {
+    setCombineDraft(INITIAL_COMBINE_DRAFT);
+  }, []);
 
   const loadFile = useCallback(async (file: File): Promise<ParsedDataset | null> => {
     setLoading(true);
@@ -38,6 +103,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         setProgressLabel(label);
       });
       setDataset(parsed);
+      setPreviousDataset(null);
       setActiveSourceId('manual');
       return parsed;
     } catch (err) {
@@ -71,6 +137,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         setProgressLabel(`${item.label}: ${label}`);
       });
       setDataset(parsed);
+      setPreviousDataset(null);
       setActiveSourceId(item.id);
       return parsed;
     } catch (err) {
@@ -84,8 +151,28 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const replaceDataset = useCallback((next: ParsedDataset, sourceLabel?: string) => {
+    setDataset((curr) => {
+      if (curr) {
+        setPreviousDataset({ dataset: curr, sourceId: activeSourceId });
+      }
+      return next;
+    });
+    if (sourceLabel) {
+      setActiveSourceId(sourceLabel);
+    }
+  }, [activeSourceId]);
+
+  const undoDatasetChange = useCallback(() => {
+    if (!previousDataset) return;
+    setDataset(previousDataset.dataset);
+    setActiveSourceId(previousDataset.sourceId);
+    setPreviousDataset(null);
+  }, [previousDataset]);
+
   const clearData = useCallback(() => {
     setDataset(null);
+    setPreviousDataset(null);
     setActiveSourceId(null);
     setError(null);
     setProgress(0);
@@ -108,8 +195,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         progress,
         progressLabel,
         error,
+        combineDraft,
+        updateCombineDraft,
+        resetCombineDraft,
         loadFile,
         loadBundledDataset,
+        replaceDataset,
+        undoDatasetChange,
+        canUndo: previousDataset !== null,
         clearData,
       }}
     >

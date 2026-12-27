@@ -18,6 +18,8 @@ import { ToppersPage } from './pages/ToppersPage';
 import { FailAtRiskPage } from './pages/FailAtRiskPage';
 import { ComparePage } from './pages/ComparePage';
 import { ChartsPage } from './pages/ChartsPage';
+import { CombineDataPage } from './pages/CombineDataPage';
+import { ConnectedAnalysisPage } from './pages/ConnectedAnalysisPage';
 import { ReportsPage } from './pages/ReportsPage';
 
 export default function App() {
@@ -138,6 +140,31 @@ export default function App() {
     [navigateFromSection],
   );
 
+  // Allow Escape key to close mobile menu / advanced filters or navigate back 1 level
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (drilldown) return; // Modal handles Escape itself
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (mobileMenuOpen) {
+        setMobileMenuOpen(false);
+        return;
+      }
+      if (advFilterOpen) {
+        setAdvFilterOpen(false);
+        return;
+      }
+      if (navStackRef.current.length > 0) {
+        e.preventDefault();
+        returnToOrigin();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drilldown, mobileMenuOpen, advFilterOpen, returnToOrigin]);
+
   const originLabel = originPage
     ? (NAV_ITEMS.find((n) => n.id === originPage)?.label ?? originPage)
     : null;
@@ -154,7 +181,7 @@ export default function App() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sticky Header + Quick Filter Bar (stays fixed on scroll) */}
-        <div className="no-print sticky top-0 z-30">
+        <div className="no-print sticky top-0 z-40">
           <Header
             activePage={activePage}
             onOpenMobileMenu={() => setMobileMenuOpen(true)}
@@ -163,7 +190,7 @@ export default function App() {
             hasData={hasData}
             onNavigate={navigateFromSidebar}
           />
-          {hasData && showFilterBar && activePage !== 'upload' && (
+          {hasData && showFilterBar && activePage !== 'upload' && activePage !== 'combine' && (
             <GlobalFilterBar
               advOpen={advFilterOpen}
               onToggleAdv={() => setAdvFilterOpen((o) => !o)}
@@ -172,7 +199,7 @@ export default function App() {
         </div>
 
         {/* Advanced Filter Panel (NOT sticky — scrolls away naturally with page) */}
-        {hasData && showFilterBar && advFilterOpen && activePage !== 'upload' && (
+        {hasData && showFilterBar && advFilterOpen && activePage !== 'upload' && activePage !== 'combine' && (
           <AdvancedFilterPanel />
         )}
 
@@ -262,6 +289,14 @@ export default function App() {
                   </button>
                 ) : undefined
               }
+            />
+          )}
+          {activePage === 'combine' && <CombineDataPage onNavigate={navigateFromSection} />}
+          {activePage === 'connected_analysis' && (
+            <ConnectedAnalysisPage
+              onNavigate={navigateFromSection}
+              onSelectStudent={handleSelectStudent}
+              onOpenDrilldown={setDrilldown}
             />
           )}
           {activePage === 'reports' && <ReportsPage onNavigate={navigateFromSection} />}

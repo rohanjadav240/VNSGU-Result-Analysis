@@ -7,6 +7,7 @@ export const SUBJECT_MAX_MARKS: Record<SubjectCode, number> = {
   MN1: 100,
   MN2: 100,
   MN: 100,
+  MDC: 100,
   AEC: 50,
   SEC: 50,
   VAC: 50,
@@ -66,12 +67,51 @@ export const SEM4_SUBJECT_NAMES_BY_GROUP: Record<'Data Science' | 'General', Par
   },
 };
 
+export const SEM2_SUBJECT_NAMES_BY_GROUP: Record<'AI & Data Analytics' | 'Data Science' | 'General', Partial<Record<SubjectCode, string>>> = {
+  'AI & Data Analytics': {
+    MJ1: 'Programming Skills Using Python',
+    MJ2: 'Data Retrieval and Analysis (DRA)',
+    MN: 'Operating System',
+    MDC: 'Org. Str. & Beha.',
+    AEC: 'Comm. & Soft Skills',
+    SEC: 'Int. Web Dev. (HTML)',
+    VAC: 'Environment-I',
+  },
+  'Data Science': {
+    MJ1: 'Programming Skills Using Python',
+    MJ2: 'Data Retrieval and Analysis (DRA)',
+    MN: 'Operating System',
+    MDC: 'Org. Str. & Beha.',
+    AEC: 'Comm. & Soft Skills',
+    SEC: 'Int. Web Dev. (HTML)',
+    VAC: 'Environment-I',
+  },
+  General: {
+    MJ1: 'Programming Skills Using Python',
+    MJ2: 'Data Retrieval and Analysis (DRA)',
+    MN: 'Operating System',
+    MDC: 'Org. Str. & Beha.',
+    AEC: 'Comm. & Soft Skills',
+    SEC: 'Int. Web Dev. (HTML)',
+    VAC: 'Environment-I',
+  },
+};
+
 export function getSubjectName(
   group: string,
   code: SubjectCode,
-  layout?: 'sem4' | 'sem5',
+  layout?: 'sem2' | 'sem4' | 'sem5',
 ): string {
   const normalized = group.trim().toLowerCase();
+  if (layout === 'sem2') {
+    if (normalized.includes('artificial') || normalized.includes('ai')) {
+      return SEM2_SUBJECT_NAMES_BY_GROUP['AI & Data Analytics'][code] ?? code;
+    }
+    if (normalized === 'data science') {
+      return SEM2_SUBJECT_NAMES_BY_GROUP['Data Science'][code] ?? code;
+    }
+    return SEM2_SUBJECT_NAMES_BY_GROUP.General[code] ?? code;
+  }
   const table = layout === 'sem4' ? SEM4_SUBJECT_NAMES_BY_GROUP : SUBJECT_NAMES_BY_GROUP;
   if (normalized === 'data science') {
     return table['Data Science'][code] ?? code;

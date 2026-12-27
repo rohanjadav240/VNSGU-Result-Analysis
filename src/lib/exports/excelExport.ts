@@ -117,7 +117,7 @@ function getStudentFieldValue(
     case 'pdfPage':
       return { val: s.pdfPage };
     default: {
-      const m = colId.match(/^(MJ1|MJ2|MJ3|MN1|MN2|MN|AEC|SEC|VAC)_(extTh|extPr|ext|intTh|intPr|int|total|grade|gp|status)$/);
+      const m = colId.match(/^(MJ1|MJ2|MJ3|MN1|MN2|MN|MDC|AEC|SEC|VAC)_(extTh|extPr|ext|intTh|intPr|int|total|grade|gp|status)$/);
       if (m) {
         const sub = s.subjects[m[1] as SubjectCode];
         if (!sub) return { val: '' };

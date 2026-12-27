@@ -77,7 +77,7 @@ export function Header({
   };
 
   return (
-    <header className="no-print flex items-center justify-between gap-1.5 border-b border-white/60 bg-[#f7f9f5]/75 px-2.5 py-2.5 backdrop-blur-xl sm:gap-2 sm:px-4 sm:py-3 lg:px-6 dark:border-white/10 dark:bg-slate-900/60">
+    <header className="no-print relative z-20 flex items-center justify-between gap-1.5 border-b border-white/60 bg-[#f7f9f5]/75 px-2.5 py-2.5 backdrop-blur-xl sm:gap-2 sm:px-4 sm:py-3 lg:px-6 dark:border-white/10 dark:bg-slate-900/60">
       <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
         <button
           onClick={onOpenMobileMenu}

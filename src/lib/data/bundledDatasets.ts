@@ -32,5 +32,25 @@ export const BUNDLED_DATASETS: BundledDataset[] = [
   },
 ];
 
+export interface BundledConnectFile {
+  id: string;
+  label: string;
+  description: string;
+  fileName: string;
+  url: string;
+  mimeType: string;
+}
+
+export const BUNDLED_CONNECT_FILES: BundledConnectFile[] = [
+  {
+    id: '24bca-details',
+    label: '24BCA Student Details (Excel)',
+    description: 'Built-in workbook with Division, Category, Phone, ABC ID, Birth Date & Blood Group',
+    fileName: '24BCA.xlsx',
+    url: `${prefix}data/24BCA.xlsx`,
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  },
+];
+
 export const DEFAULT_BUNDLED_DATASET =
   BUNDLED_DATASETS.find((d) => d.isDefault) ?? BUNDLED_DATASETS[0];

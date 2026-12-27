@@ -398,6 +398,29 @@ export function StudentProfilePage({
           </div>
         </div>
 
+        {/* Connected / Merged Extra Details */}
+        {student.extraFields && Object.values(student.extraFields).some((v) => v && v.trim() !== '') && (
+          <div className="mt-5 rounded-lg border border-[#a9ccf5]/70 bg-[#bcdbfa]/20 p-4 text-xs dark:border-sky-400/25 dark:bg-sky-500/10">
+            <h4 className="mb-2.5 font-bold uppercase tracking-wide text-[#1e242b] dark:text-sky-200">
+              Connected File Details
+            </h4>
+            <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+              {Object.entries(student.extraFields)
+                .filter(([, val]) => val && val.trim() !== '')
+                .map(([key, val]) => (
+                  <div key={key} className="flex flex-col border-b border-slate-200/70 pb-1.5 dark:border-white/10">
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                      {key}
+                    </span>
+                    <span className="break-words font-medium text-slate-800 dark:text-slate-100">
+                      {val}
+                    </span>
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
+
         {/* Charts */}
         <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
           <div className="rounded-lg border border-slate-200 p-4 dark:border-slate-700">

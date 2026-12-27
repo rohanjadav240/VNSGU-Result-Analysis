@@ -12,6 +12,8 @@ import {
   BarChart3,
   FileDown,
   GraduationCap,
+  Link2,
+  PieChart,
   X,
 } from 'lucide-react';
 import type { AppPage } from '../../types/filters';
@@ -27,6 +29,8 @@ export const NAV_ITEMS: Array<{ id: AppPage; label: string; icon: React.Componen
   { id: 'risk', label: 'Fail / At Risk', icon: AlertTriangle },
   { id: 'compare', label: 'Compare', icon: GitCompare },
   { id: 'charts', label: 'Charts', icon: BarChart3 },
+  { id: 'combine', label: 'Connect / Merge', icon: Link2 },
+  { id: 'connected_analysis', label: 'Connected Analysis', icon: PieChart },
   { id: 'reports', label: 'Reports', icon: FileDown },
 ];
 

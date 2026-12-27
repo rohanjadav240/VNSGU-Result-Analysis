@@ -51,7 +51,16 @@ describe('pdfParser helpers', () => {
     expect(normalizePdfResult('ABSENT')).toBe('ABSENT');
   });
 
-  it('detects Sem 4 (AEC/VAC) vs Sem 5 (MN1/MN2) PDF layouts accurately', () => {
+  it('detects Sem 2 (MDC), Sem 4 (AEC/VAC), and Sem 5 (MN1/MN2) PDF layouts accurately', () => {
+    const sem2Words: PdfWord[] = [
+      { text: 'MJ-1-', x0: 105, x1: 130, top: 99 },
+      { text: 'MJ-2-', x0: 267, x1: 292, top: 99 },
+      { text: 'MN-', x0: 429, x1: 445, top: 99 },
+      { text: 'MDC-', x0: 483, x1: 505, top: 99 },
+      { text: 'AEC-', x0: 537, x1: 558, top: 99 },
+      { text: 'SEC-', x0: 591, x1: 612, top: 99 },
+      { text: 'VAC-', x0: 645, x1: 666, top: 99 },
+    ];
     const sem4Words: PdfWord[] = [
       { text: 'MJ1', x0: 120, x1: 140, top: 150 },
       { text: 'MN', x0: 500, x1: 520, top: 150 },
@@ -74,10 +83,23 @@ describe('pdfParser helpers', () => {
       { text: 'TOTAL', x0: 726, x1: 754, top: 180 },
     ];
 
+    expect(detectPdfLayout(sem2Words)).toBe('sem2');
     expect(detectPdfLayout(sem4Words)).toBe('sem4');
     expect(detectPdfLayout(sem5Words)).toBe('sem5');
     expect(detectPdfLayout(sem4Fallback)).toBe('sem4');
     expect(detectPdfLayout(sem5Fallback)).toBe('sem5');
+  });
+
+  it('builds exact 2-row CSV headers for Sem 2 (7 subjects with MDC)', () => {
+    const [g2, f2] = buildCsvHeaders(false, false, 'sem2', 2);
+    // Sem 2: 10 student + (2*10 + 5*6 = 50) subject + 4 exam total + (2*2 = 4) sem + 2 other = 70
+    expect(g2.length).toBe(70);
+    expect(f2.length).toBe(70);
+    expect(g2.some((h) => h.startsWith('MDC:'))).toBe(true);
+    expect(g2.some((h) => h.startsWith('MJ3:'))).toBe(false);
+    expect(f2).toContain('Sem 2 SGPA');
+    expect(f2).not.toContain('Sem 3 SGPA');
+    expect(f2.slice(-2)).toEqual(['Failed Subjects', 'Grace Marks']);
   });
 
   it('builds exact 2-row CSV headers for Sem 4 (7 subjects) vs Sem 5 (6 subjects)', () => {

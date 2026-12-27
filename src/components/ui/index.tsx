@@ -68,6 +68,13 @@ export function ResultBadge({ result }: { result: string }) {
       </span>
     );
   }
+  if (upper === 'ATKT') {
+    return (
+      <span className="inline-flex items-center rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300">
+        ATKT
+      </span>
+    );
+  }
   if (upper === 'ABSENT' || upper === 'WITHDRAWN') {
     return (
       <span className="inline-flex items-center rounded-full bg-[#f5d64e] px-2.5 py-0.5 text-xs font-semibold text-[#1e242b] dark:bg-amber-900/50 dark:text-amber-300">
@@ -142,6 +149,19 @@ export function EmptyState({
   );
 }
 
+// Global LIFO stack so pressing Escape closes only the topmost open modal.
+const modalCloseStack: Array<() => void> = [];
+let escapeBound = false;
+
+function handleGlobalModalEscape(e: KeyboardEvent) {
+  if (e.key !== 'Escape') return;
+  if (modalCloseStack.length === 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const top = modalCloseStack[modalCloseStack.length - 1];
+  top?.();
+}
+
 export function Modal({
   open,
   onClose,
@@ -157,6 +177,23 @@ export function Modal({
   children: React.ReactNode;
   maxWidth?: string;
 }) {
+  const onCloseRef = React.useRef(onClose);
+  onCloseRef.current = onClose;
+
+  React.useEffect(() => {
+    if (!open || typeof window === 'undefined') return;
+    if (!escapeBound) {
+      window.addEventListener('keydown', handleGlobalModalEscape, true);
+      escapeBound = true;
+    }
+    const handler = () => onCloseRef.current();
+    modalCloseStack.push(handler);
+    return () => {
+      const idx = modalCloseStack.lastIndexOf(handler);
+      if (idx !== -1) modalCloseStack.splice(idx, 1);
+    };
+  }, [open]);
+
   if (!open) return null;
   return (
     <div

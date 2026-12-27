@@ -73,7 +73,7 @@ export function GlobalFilterBar({
     (filters.gradeFilter.length > 0 ? 1 : 0);
 
   return (
-    <div className="no-print border-b border-white/60 bg-[#eaeee6]/70 px-2.5 py-2 backdrop-blur-xl sm:px-3 lg:px-5 dark:border-white/10 dark:bg-slate-900/50">
+    <div className="no-print relative z-10 border-b border-white/60 bg-[#eaeee6]/70 px-2.5 py-2 backdrop-blur-xl sm:px-3 lg:px-5 dark:border-white/10 dark:bg-slate-900/50">
       {/* Row 1: Quick multi-select chips + Advanced / Reset pinned right */}
       <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-x-2.5">

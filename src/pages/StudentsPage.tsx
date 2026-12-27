@@ -549,7 +549,7 @@ export function StudentsPage({
   return (
     <div className="space-y-4">
       {/* Toolbar */}
-      <Card className="relative z-30 p-3 sm:p-3.5">
+      <Card className="relative z-20 p-3 sm:p-3.5">
         <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-full sm:w-56">

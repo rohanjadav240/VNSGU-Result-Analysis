@@ -7,7 +7,7 @@ import {
   ExportColumnPickerModal,
   type ExportColumnDef,
 } from '../exports/ExportColumnPickerModal';
-import type { DrilldownContext, DrilldownState } from '../../types/filters';
+import type { DrilldownState } from '../../types/filters';
 import { getDatasetSubjectCodes, type StudentRecord, type SubjectCode } from '../../types/student';
 import { formatPercent, getAbsentSubjectComponents, getAbsentSubjectSummary } from '../../lib/analytics/stats';
 import { getSgpaDelta } from '../../lib/analytics/derivedColumns';
@@ -54,6 +54,17 @@ function buildDrilldownExportColumns(
     { id: 'graceMarks', label: 'Grace Marks', group: 'Overall Scores' },
     { id: 'ordinance', label: 'Ordinance', group: 'Overall Scores' },
   ];
+
+  // Include connected extra fields discovered across rows
+  const extraSet = new Set<string>();
+  for (const r of rows) {
+    if (r.extraFields) {
+      for (const k of Object.keys(r.extraFields)) extraSet.add(k);
+    }
+  }
+  for (const col of extraSet) {
+    cols.push({ id: `extra_${col}`, label: col, group: 'Connected Details' });
+  }
 
   if (ctxCode) {
     cols.push(
@@ -126,6 +137,10 @@ function getExportCellValue(
     case 'ctx_grade': return ctxCode ? (s.subjects[ctxCode]?.grade || dash) : dash;
     case 'ctx_status': return ctxCode ? (s.subjects[ctxCode]?.status || dash) : dash;
     default: {
+      if (colId.startsWith('extra_')) {
+        const key = colId.slice(6);
+        return s.extraFields?.[key] || dash;
+      }
       const m = colId.match(/^sub_(.+)_(total|pct)$/);
       if (m) {
         const sub = s.subjects[m[1] as SubjectCode];
@@ -261,14 +276,44 @@ export function DrilldownModal({
     [baseMatched],
   );
 
+  const ctx = drilldown?.context;
+  const extraFieldCol = ctx?.extraField?.trim() || null;
+
+  // Always detect connected ID and DIVISION columns so they are shown compulsorily in detail views
+  const { idColKey, divColKey } = useMemo(() => {
+    let foundId: string | null = null;
+    let foundDiv: string | null = null;
+    const scanLimit = Math.min(allStudents.length, 50);
+    for (let i = 0; i < scanLimit; i++) {
+      const ef = allStudents[i].extraFields;
+      if (!ef) continue;
+      for (const k of Object.keys(ef)) {
+        const trimmed = k.trim();
+        if (!foundId && /^ID$/i.test(trimmed)) foundId = k;
+        if (!foundDiv && /^(?:DIV(?:ISION)?|SEC(?:TION)?)$/i.test(trimmed)) foundDiv = k;
+      }
+      if (foundId && foundDiv) break;
+    }
+    return { idColKey: foundId, divColKey: foundDiv };
+  }, [allStudents]);
+
+  const showIdCol = Boolean(idColKey && idColKey !== extraFieldCol);
+  const showDivCol = Boolean(divColKey && divColKey !== extraFieldCol);
+
   const matched = useMemo(() => {
     const q = search.trim().toLowerCase();
     const filtered = baseMatched.filter((s) => {
       if (q) {
+        const extraVal = extraFieldCol ? (s.extraFields?.[extraFieldCol] ?? '') : '';
+        const idVal = idColKey ? (s.extraFields?.[idColKey] ?? '') : '';
+        const divVal = divColKey ? (s.extraFields?.[divColKey] ?? '') : '';
         const hit =
           s.name.toLowerCase().includes(q) ||
           s.seatNo.toLowerCase().includes(q) ||
-          s.spId.toLowerCase().includes(q);
+          s.spId.toLowerCase().includes(q) ||
+          (extraVal !== '' && extraVal.toLowerCase().includes(q)) ||
+          (idVal !== '' && idVal.toLowerCase().includes(q)) ||
+          (divVal !== '' && divVal.toLowerCase().includes(q));
         if (!hit) return false;
       }
       if (groupFilter && s.group !== groupFilter) return false;
@@ -309,11 +354,10 @@ export function DrilldownModal({
   }, [baseMatched, search, groupFilter, genderFilter, resultFilter, sortBy]);
 
   const hasLocalFilter = Boolean(search.trim() || groupFilter || genderFilter || resultFilter || sortBy !== 'default');
-  const ctx: DrilldownContext | undefined = drilldown?.context;
   const ctxCode = ctx?.subjectCode as SubjectCode | undefined;
 
   const showDeltaCol = useMemo(
-    () => !ctx && matched.some((s) => getSgpaDelta(s) !== null),
+    () => (!ctx || ctx.type === 'extra') && matched.some((s) => getSgpaDelta(s) !== null),
     [ctx, matched],
   );
   const showAbsentCol = useMemo(() => {
@@ -490,13 +534,193 @@ export function DrilldownModal({
       {matched.length === 0 ? (
         <p className="py-8 text-center text-sm text-slate-500">No students match this selection.</p>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-[#dfe5d9] bg-white/70 dark:rounded-lg dark:border-slate-700 dark:bg-transparent">
+        <>
+        {/* Phone-only stacked detail cards (zero horizontal scrolling) */}
+        <div className="space-y-2.5 sm:hidden">
+          {matched.map((s) => {
+            const delta = getSgpaDelta(s);
+            const rUpper = s.result.trim().toUpperCase();
+            const canShowAbsent = rUpper === 'FAIL' || rUpper === 'ABSENT' || rUpper === 'WITHDRAWN';
+            const absentSummary = showAbsentCol && canShowAbsent ? getAbsentSubjectSummary(s) : null;
+            const sub = ctx && ctxCode ? s.subjects[ctxCode] : undefined;
+            const extN = sub?.ext.num ?? null;
+            const intN = sub?.int.num ?? null;
+            const gapN = extN !== null && intN !== null ? extN - intN : null;
+
+            return (
+              <div
+                key={s.seatNo}
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  onClose();
+                  onViewStudent(s.seatNo);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onClose();
+                    onViewStudent(s.seatNo);
+                  }
+                }}
+                className="rounded-2xl border border-white/80 bg-white/75 p-3 shadow-sm active:scale-[0.99] dark:border-white/10 dark:bg-slate-900/70"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-bold leading-snug text-[#5880da] dark:text-sky-400">
+                      {s.name}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#5c6670] dark:text-slate-400">
+                      <span className="font-mono font-semibold text-[#1e242b] dark:text-slate-200">{s.seatNo}</span>
+                      <span>·</span>
+                      <span className="font-mono">{s.spId}</span>
+                      <span>·</span>
+                      <span>{s.gender}</span>
+                    </div>
+                  </div>
+                  <ResultBadge result={s.result} />
+                </div>
+
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {showIdCol && idColKey && (
+                    <span className="rounded-full bg-[#eaeee6] px-2 py-0.5 font-mono text-[10px] font-bold text-[#1e242b] dark:bg-white/10 dark:text-slate-200">
+                      ID: {s.extraFields?.[idColKey]?.trim() || '—'}
+                    </span>
+                  )}
+                  {showDivCol && divColKey && (
+                    <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200">
+                      {s.extraFields?.[divColKey]?.trim() || (String(s.result).toUpperCase() === 'WITHDRAWN' ? 'WITHDRAWN' : String(s.result).toUpperCase() === 'ATKT' ? 'ATKT' : '—')}
+                    </span>
+                  )}
+                  {extraFieldCol && (
+                    <span className="rounded-full bg-[#bcdbfa]/55 px-2 py-0.5 text-[10px] font-bold text-[#1e242b] dark:bg-sky-500/20 dark:text-sky-200">
+                      {extraFieldCol}: {s.extraFields?.[extraFieldCol]?.trim() || 'Missing'}
+                    </span>
+                  )}
+                  <GroupBadge group={s.group} />
+                  {ctx && ctxCode ? (
+                    <>
+                      {ctx.type === 'ext' && (
+                        <>
+                          <span className="rounded-full bg-[#bcdbfa]/55 px-2 py-0.5 text-[10px] font-bold text-[#1e242b] dark:bg-sky-500/20 dark:text-sky-200">
+                            {ctxCode} Ext: {sub?.ext.raw || '—'}
+                          </span>
+                          <span className="rounded-full bg-[#eaeee6] px-2 py-0.5 text-[10px] font-semibold text-[#1e242b] dark:bg-white/10 dark:text-slate-200">
+                            Total: {sub?.total.raw || '—'} ({formatPercent(sub?.percentage ?? null)})
+                          </span>
+                        </>
+                      )}
+                      {ctx.type === 'int' && (
+                        <>
+                          <span className="rounded-full bg-[#bcdbfa]/55 px-2 py-0.5 text-[10px] font-bold text-[#1e242b] dark:bg-sky-500/20 dark:text-sky-200">
+                            {ctxCode} Int: {sub?.int.raw || '—'}
+                          </span>
+                          <span className="rounded-full bg-[#eaeee6] px-2 py-0.5 text-[10px] font-semibold text-[#1e242b] dark:bg-white/10 dark:text-slate-200">
+                            Total: {sub?.total.raw || '—'} ({formatPercent(sub?.percentage ?? null)})
+                          </span>
+                        </>
+                      )}
+                      {ctx.type === 'gap' && (
+                        <>
+                          <span className="rounded-full bg-[#eaeee6] px-2 py-0.5 text-[10px] font-semibold text-[#1e242b] dark:bg-white/10 dark:text-slate-200">
+                            Ext: {sub?.ext.raw || '—'} · Int: {sub?.int.raw || '—'}
+                          </span>
+                          {gapN !== null && (
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                gapN >= 0
+                                  ? 'bg-[#c9f17e]/75 text-[#1e242b] dark:bg-emerald-900/50 dark:text-emerald-300'
+                                  : 'bg-[#f5d64e]/75 text-[#1e242b] dark:bg-amber-900/50 dark:text-amber-300'
+                              }`}
+                            >
+                              Gap: {gapN >= 0 ? `+${gapN}` : gapN}
+                            </span>
+                          )}
+                        </>
+                      )}
+                      {(ctx.type === 'subject' || ctx.type === 'grace' || ctx.type === 'absent') && (
+                        <>
+                          <span className="rounded-full bg-[#eaeee6] px-2 py-0.5 text-[10px] font-bold text-[#1e242b] dark:bg-white/10 dark:text-slate-200">
+                            {ctxCode}: {sub?.total.raw || '—'}{sub ? `/${sub.maxMarks}` : ''} ({formatPercent(sub?.percentage ?? null)})
+                          </span>
+                          {sub?.grade && (
+                            <span className="rounded-full bg-[#bcdbfa]/55 px-2 py-0.5 text-[10px] font-bold text-[#1e242b] dark:bg-sky-500/20 dark:text-sky-200">
+                              Grade {sub.grade}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <span className="rounded-full bg-[#eaeee6] px-2 py-0.5 text-[10px] font-bold tabular-nums text-[#1e242b] dark:bg-white/10 dark:text-slate-200">
+                        SGPA: {s.sgpaRaw || '—'}
+                      </span>
+                      {showDeltaCol && delta !== null && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                            delta > 0
+                              ? 'bg-[#c9f17e]/75 text-[#1e242b] dark:bg-emerald-900/50 dark:text-emerald-300'
+                              : delta < 0
+                                ? 'bg-red-100 text-red-700 dark:bg-rose-900/50 dark:text-rose-300'
+                                : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          {delta > 0 ? `+${delta.toFixed(2)}` : delta.toFixed(2)}
+                        </span>
+                      )}
+                      <span className="rounded-full bg-[#eaeee6] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#1e242b] dark:bg-white/10 dark:text-slate-200">
+                        {s.examTotal.raw || '—'} ({formatPercent(s.percentage)})
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                {absentSummary && absentSummary.subjectCount > 0 && (
+                  <div className="mt-2 rounded-xl bg-[#f5d64e]/25 px-2.5 py-1.5 text-[11px] dark:bg-amber-950/35">
+                    <span className="font-bold text-[#5a4300] dark:text-amber-300">
+                      Absent ({absentSummary.isAll ? 'All' : absentSummary.subjectCount}):{' '}
+                    </span>
+                    <span className="text-[#1e242b]/85 dark:text-amber-100/90">
+                      {absentSummary.components.join(', ')}
+                    </span>
+                  </div>
+                )}
+
+                {showGraceCols && (s.graceMarks.trim() || s.ordinance.trim()) && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+                    {s.graceMarks.trim() && (
+                      <span className="font-semibold text-amber-700 dark:text-amber-400">
+                        Grace: {formatGraceText(s.graceMarks)}
+                      </span>
+                    )}
+                    {s.ordinance.trim() && (
+                      <span className="font-semibold text-violet-700 dark:text-violet-400">
+                        Ord: {s.ordinance}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Desktop / tablet table */}
+        <div className="hidden overflow-x-auto rounded-2xl border border-[#dfe5d9] bg-white/70 sm:block dark:rounded-lg dark:border-slate-700 dark:bg-transparent">
           <table className="w-full text-left text-xs">
             <thead className="bg-[#eaeee6] uppercase text-[#5c6670] dark:bg-slate-800 dark:text-slate-400">
               <tr>
                 <th className="whitespace-nowrap px-3 py-2.5">Seat No</th>
                 <th className="whitespace-nowrap px-3 py-2.5">SP ID</th>
+                {showIdCol && <th className="whitespace-nowrap px-3 py-2.5">ID</th>}
                 <th className="whitespace-nowrap px-3 py-2.5">Student Name</th>
+                {showDivCol && <th className="whitespace-nowrap px-3 py-2.5">DIV</th>}
+                {extraFieldCol && (
+                  <th className="whitespace-nowrap px-3 py-2.5 text-[#5880da] dark:text-sky-400">
+                    {extraFieldCol}
+                  </th>
+                )}
                 <th className="whitespace-nowrap px-3 py-2.5">Group</th>
                 <th className="whitespace-nowrap px-3 py-2.5">Gender</th>
                 {ctx && ctxCode ? (
@@ -560,9 +784,41 @@ export function DrilldownModal({
                 >
                   <td className="px-3 py-2 font-mono">{s.seatNo}</td>
                   <td className="px-3 py-2 font-mono text-[#5c6670] dark:text-slate-500">{s.spId}</td>
+                  {showIdCol && idColKey && (
+                    <td className="whitespace-nowrap px-3 py-2 font-mono font-semibold text-[#1e242b] dark:text-slate-200">
+                      {s.extraFields?.[idColKey]?.trim() || '—'}
+                    </td>
+                  )}
                   <td className="px-3 py-2 font-semibold text-[#5880da] dark:text-blue-400">
                     {s.name}
                   </td>
+                  {showDivCol && divColKey && (
+                    <td className="whitespace-nowrap px-3 py-2">
+                      {(() => {
+                        const rawDiv = s.extraFields?.[divColKey]?.trim();
+                        const resU = String(s.result).toUpperCase();
+                        const label = rawDiv || (resU === 'WITHDRAWN' ? 'WITHDRAWN' : resU === 'ATKT' ? 'ATKT' : '');
+                        return label ? (
+                          <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200">
+                            {label}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        );
+                      })()}
+                    </td>
+                  )}
+                  {extraFieldCol && (
+                    <td className="whitespace-nowrap px-3 py-2 font-mono font-semibold text-[#1e242b] dark:text-sky-200">
+                      {s.extraFields?.[extraFieldCol]?.trim() ? (
+                        s.extraFields[extraFieldCol]
+                      ) : (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                          Missing
+                        </span>
+                      )}
+                    </td>
+                  )}
                   <td className="px-3 py-2">
                     <GroupBadge group={s.group} />
                   </td>
@@ -711,6 +967,7 @@ export function DrilldownModal({
             </tbody>
           </table>
         </div>
+        </>
       )}
       <ExportColumnPickerModal
         open={exportFormat !== null}

@@ -135,13 +135,7 @@ export function MarksAnalysisPage({
     const next = typeof updater === 'function' ? updater(balanceFilter) : updater;
     updatePageState({ marksBalanceFilter: next });
   };
-  const [hoverTip, setHoverTip] = useState<{
-    x: number;
-    y: number;
-    above: boolean;
-    kind: 'best' | 'weak';
-    info: SubjectHighlight;
-  } | null>(null);
+  const [openBestWeakSeat, setOpenBestWeakSeat] = useState<string | null>(null);
   const [exportFormat, setExportFormat] = useState<'csv' | 'pdf' | null>(null);
 
   const enriched = useMemo<EnrichedMarkRow[]>(() => {
@@ -678,52 +672,72 @@ export function MarksAnalysisPage({
                   <td className="whitespace-nowrap px-3 py-2 text-[11px] font-medium text-[#5c6670] dark:text-slate-300">
                     {r.balance}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-[10px]">
+                  <td className="relative whitespace-nowrap px-3 py-2 text-[10px]">
                     {r.bestInfo || r.weakInfo ? (
-                      <div className="inline-flex items-center gap-0.5">
-                        {r.bestInfo && (
-                          <span
-                            onMouseEnter={(e) => {
-                              const rect = e.currentTarget.getBoundingClientRect();
-                              const above = rect.top > 110;
-                              setHoverTip({
-                                x: Math.min(window.innerWidth - 236, Math.max(12, rect.left + rect.width / 2 - 112)),
-                                y: above ? rect.top - 8 : rect.bottom + 8,
-                                above,
-                                kind: 'best',
-                                info: r.bestInfo!,
-                              });
-                            }}
-                            onMouseLeave={() => setHoverTip(null)}
-                            className="cursor-default rounded-md px-1.5 py-0.5 font-semibold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
-                          >
+                      <div className="group relative inline-block">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenBestWeakSeat((prev) =>
+                              prev === r.student.seatNo ? null : r.student.seatNo,
+                            );
+                          }}
+                          title={
+                            [
+                              r.bestInfo ? `Best: ${r.bestInfo.code} — ${r.bestInfo.name}: ${r.bestInfo.marks}/${r.bestInfo.maxMarks} (${r.bestInfo.pct.toFixed(1)}%)` : '',
+                              r.weakInfo ? `Weakest: ${r.weakInfo.code} — ${r.weakInfo.name}: ${r.weakInfo.marks}/${r.weakInfo.maxMarks} (${r.weakInfo.pct.toFixed(1)}%)` : '',
+                            ]
+                              .filter(Boolean)
+                              .join('\n')
+                          }
+                          className="inline-flex items-center rounded-md px-1.5 py-0.5 hover:bg-[#eaeee6] dark:hover:bg-white/10"
+                        >
+                          <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                             {r.bestSubject}
                           </span>
-                        )}
-
-                        {r.bestInfo && r.weakInfo && (
-                          <span className="text-slate-300">/</span>
-                        )}
-
-                        {r.weakInfo && (
-                          <span
-                            onMouseEnter={(e) => {
-                              const rect = e.currentTarget.getBoundingClientRect();
-                              const above = rect.top > 110;
-                              setHoverTip({
-                                x: Math.min(window.innerWidth - 236, Math.max(12, rect.left + rect.width / 2 - 112)),
-                                y: above ? rect.top - 8 : rect.bottom + 8,
-                                above,
-                                kind: 'weak',
-                                info: r.weakInfo!,
-                              });
-                            }}
-                            onMouseLeave={() => setHoverTip(null)}
-                            className="cursor-default rounded-md px-1.5 py-0.5 font-semibold text-red-600 hover:bg-red-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
-                          >
+                          <span className="mx-1 text-slate-300">/</span>
+                          <span className="font-semibold text-red-600 dark:text-rose-400">
                             {r.weakSubject}
                           </span>
-                        )}
+                        </button>
+
+                        {/* Hover OR Click full subject name + marks popover */}
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className={`absolute right-0 top-7 z-40 w-64 whitespace-normal rounded-xl border border-[#d7ddd0] bg-[#f7f9f5]/95 p-2.5 text-left text-[11px] shadow-xl backdrop-blur-xl dark:border-white/15 dark:bg-slate-900/95 ${
+                            openBestWeakSeat === r.student.seatNo
+                              ? 'block'
+                              : 'pointer-events-none hidden group-hover:block'
+                          }`}
+                        >
+                          {r.bestInfo && (
+                            <div className="mb-1.5">
+                              <div className="text-[9px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+                                Best Subject
+                              </div>
+                              <div className="font-semibold text-[#1e242b] dark:text-slate-100">
+                                {r.bestInfo.code} — {r.bestInfo.name}
+                              </div>
+                              <div className="text-[10px] tabular-nums text-[#5c6670] dark:text-slate-300">
+                                {r.bestInfo.marks} / {r.bestInfo.maxMarks} ({r.bestInfo.pct.toFixed(1)}%)
+                              </div>
+                            </div>
+                          )}
+                          {r.weakInfo && (
+                            <div className="border-t border-[#e6ebe0] pt-1.5 dark:border-slate-800">
+                              <div className="text-[9px] font-bold uppercase tracking-wide text-red-600 dark:text-rose-400">
+                                Weakest Subject
+                              </div>
+                              <div className="font-semibold text-[#1e242b] dark:text-slate-100">
+                                {r.weakInfo.code} — {r.weakInfo.name}
+                              </div>
+                              <div className="text-[10px] tabular-nums text-[#5c6670] dark:text-slate-300">
+                                {r.weakInfo.marks} / {r.weakInfo.maxMarks} ({r.weakInfo.pct.toFixed(1)}%)
+                              </div>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     ) : (
                       <span className="text-slate-400">—</span>
@@ -748,33 +762,6 @@ export function MarksAnalysisPage({
         onClose={() => setExportFormat(null)}
         onConfirm={handleExport}
       />
-
-      {hoverTip && (
-        <div
-          style={{
-            left: hoverTip.x,
-            top: hoverTip.y,
-            transform: hoverTip.above ? 'translateY(-100%)' : undefined,
-          }}
-          className="pointer-events-none fixed z-[9999] w-56 rounded-xl border border-white/80 bg-[#f7f9f5]/72 p-2.5 text-left text-[11px] shadow-[0_12px_32px_rgba(15,23,42,0.18),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/15 dark:bg-slate-900/68 dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)]"
-        >
-          <div
-            className={`text-[9px] font-bold uppercase tracking-wide ${
-              hoverTip.kind === 'best'
-                ? 'text-emerald-700 dark:text-emerald-400'
-                : 'text-red-600 dark:text-rose-400'
-            }`}
-          >
-            {hoverTip.kind === 'best' ? 'Best Subject' : 'Weakest Subject'}
-          </div>
-          <div className="mt-0.5 font-semibold text-[#1e242b] dark:text-slate-100">
-            {hoverTip.info.code} — {hoverTip.info.name}
-          </div>
-          <div className="text-[10px] tabular-nums text-[#5c6670] dark:text-slate-300">
-            {hoverTip.info.marks} / {hoverTip.info.maxMarks} ({hoverTip.info.pct.toFixed(1)}%)
-          </div>
-        </div>
-      )}
     </div>
   );
 }

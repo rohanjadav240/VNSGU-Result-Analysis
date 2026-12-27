@@ -1,20 +1,39 @@
-export type ResultStatus = 'PASS' | 'FAIL' | 'ABSENT' | 'WITHDRAWN';
+export type ResultStatus = 'PASS' | 'FAIL' | 'ABSENT' | 'WITHDRAWN' | 'ATKT';
 export type GroupName = 'Data Science' | 'General' | string;
-export type SubjectCode = 'MJ1' | 'MJ2' | 'MJ3' | 'MN1' | 'MN2' | 'MN' | 'AEC' | 'SEC' | 'VAC';
+export type SubjectCode =
+  | 'MJ1'
+  | 'MJ2'
+  | 'MJ3'
+  | 'MN1'
+  | 'MN2'
+  | 'MN'
+  | 'MDC'
+  | 'AEC'
+  | 'SEC'
+  | 'VAC'
+  | (string & {});
 
 export const SUBJECT_CODES: SubjectCode[] = ['MJ1', 'MJ2', 'MJ3', 'MN1', 'MN2', 'SEC'];
+export const SEM2_SUBJECT_CODES: SubjectCode[] = ['MJ1', 'MJ2', 'MN', 'MDC', 'AEC', 'SEC', 'VAC'];
 export const SEM4_SUBJECT_CODES: SubjectCode[] = ['MJ1', 'MJ2', 'MJ3', 'MN', 'AEC', 'SEC', 'VAC'];
-export const ALL_KNOWN_SUBJECT_CODES: SubjectCode[] = ['MJ1', 'MJ2', 'MJ3', 'MN1', 'MN2', 'MN', 'AEC', 'SEC', 'VAC'];
+export const ALL_KNOWN_SUBJECT_CODES: SubjectCode[] = ['MJ1', 'MJ2', 'MJ3', 'MN1', 'MN2', 'MN', 'MDC', 'AEC', 'SEC', 'VAC'];
 export const TH_PR_SUBJECT_CODES: SubjectCode[] = ['MJ1', 'MJ2', 'MJ3', 'MN1'];
 
 /**
  * Return the active ordered subject codes present in a loaded dataset.
+ * Scans across students so groups with slightly different subjects are all included.
  * Falls back to the default 6-subject Sem 5 list when empty.
  */
 export function getDatasetSubjectCodes(students: Array<{ subjects: Partial<Record<SubjectCode, SubjectMark>> }>): SubjectCode[] {
   if (!students || students.length === 0) return SUBJECT_CODES;
-  const keys = Object.keys(students[0].subjects) as SubjectCode[];
-  return keys.length > 0 ? keys : SUBJECT_CODES;
+  const seen = new Set<SubjectCode>();
+  const sampleLimit = Math.min(students.length, 50);
+  for (let i = 0; i < sampleLimit; i++) {
+    for (const k of Object.keys(students[i].subjects) as SubjectCode[]) {
+      if (!seen.has(k)) seen.add(k);
+    }
+  }
+  return seen.size > 0 ? Array.from(seen) : SUBJECT_CODES;
 }
 
 /**
@@ -85,6 +104,8 @@ export interface StudentRecord {
   failedSubjects: string[];
   graceMarks: string;
   pdfPage: string;
+  /** Optional extra columns attached from connected/merged files (e.g. Phone, Category, ABC ID, Enrollment No). */
+  extraFields?: Record<string, string>;
 }
 
 export interface ValidationIssue {
@@ -103,6 +124,8 @@ export interface ValidationSummary {
   hasPdfPage: boolean;
   subjectCodes?: SubjectCode[];
   semesterLabel?: string;
+  /** Ordered list of extra column names attached via Connect / Merge Files. */
+  extraColumns?: string[];
   missingColumns: string[];
   issues: ValidationIssue[];
   parsedAt: string;

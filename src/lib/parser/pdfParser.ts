@@ -1,6 +1,7 @@
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import {
+  SEM2_SUBJECT_CODES,
   SEM4_SUBJECT_CODES,
   SUBJECT_CODES,
   TH_PR_SUBJECT_CODES,
@@ -14,7 +15,7 @@ import { parseRawCell } from './valueParser';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
-export type PdfLayoutKind = 'sem4' | 'sem5';
+export type PdfLayoutKind = 'sem2' | 'sem4' | 'sem5';
 
 export interface PdfWord {
   text: string;
@@ -94,14 +95,53 @@ const PDF_LAYOUTS: Record<PdfLayoutKind, PdfLayoutConfig> = {
     histNumMaxX: 1082,
     defaultMaxSem: 4,
   },
+  sem2: {
+    kind: 'sem2',
+    subjectCodes: SEM2_SUBJECT_CODES,
+    thPrCodes: ['MJ1', 'MJ2'],
+    simpleCodes: ['MN', 'MDC', 'AEC', 'SEC', 'VAC'],
+    colMap: {
+      MJ1: { th: 0, pr: 1, tot: 2 },
+      MJ2: { th: 3, pr: 4, tot: 5 },
+      MN: { tot: 6 },
+      MDC: { tot: 7 },
+      AEC: { tot: 8 },
+      SEC: { tot: 9 },
+      VAC: { tot: 10 },
+    },
+    examTotalCol: 11,
+    maxColIdx: 11,
+    colStep: 54.0,
+    gridMaxX: 760,
+    specMaxX: 1005,
+    examTypeMinX: 1000,
+    summaryMinX: 995,
+    summaryMaxX: 1070,
+    histMinX: 1070,
+    histNumMaxX: 1082,
+    defaultMaxSem: 2,
+  },
 };
 
 /**
- * Detect whether a VNSGU NCF-NEP ledger page uses the 7-subject Sem 4 layout
- * (MJ1, MJ2, MJ3, MN, AEC, SEC, VAC; Exam Total at col 13) or the 6-subject
- * Sem 5 layout (MJ1, MJ2, MJ3, MN1, MN2, SEC; Exam Total at col 14).
+ * Detect whether a VNSGU NCF-NEP ledger page uses the Sem 2 layout
+ * (MJ1, MJ2, MN, MDC, AEC, SEC, VAC; Exam Total at col 11), the 7-subject
+ * Sem 4 layout (MJ1, MJ2, MJ3, MN, AEC, SEC, VAC; Exam Total at col 13),
+ * or the 6-subject Sem 5 layout (MJ1, MJ2, MJ3, MN1, MN2, SEC; Exam Total at col 14).
  */
 export function detectPdfLayout(words: PdfWord[]): PdfLayoutKind {
+  const headerTexts = words
+    .filter((w) => w.top < 260 && w.x0 > 95 && w.x0 < 780)
+    .map((w) => w.text.toUpperCase());
+
+  if (headerTexts.some((t) => t.startsWith('MDC'))) {
+    return 'sem2';
+  }
+  const hasMj3 = headerTexts.some((t) => /^MJ-?3/.test(t));
+  if (!hasMj3 && headerTexts.some((t) => /^MJ-?2/.test(t)) && headerTexts.some((t) => t.startsWith('AEC') || t.startsWith('VAC'))) {
+    return 'sem2';
+  }
+
   const upperTexts = words
     .filter((w) => w.top < 260 && w.x0 > 450 && w.x0 < 780)
     .map((w) => w.text.toUpperCase());
@@ -359,8 +399,9 @@ export function parsedDatasetToCsv(dataset: ParsedDataset): string {
       : dataset.students[0]
         ? (Object.keys(dataset.students[0].subjects) as SubjectCode[])
         : SUBJECT_CODES;
-  const layout: PdfLayoutKind =
-    activeCodes.includes('AEC') || activeCodes.includes('VAC') || (activeCodes.includes('MN') && !activeCodes.includes('MN1'))
+  const layout: PdfLayoutKind = activeCodes.includes('MDC')
+    ? 'sem2'
+    : activeCodes.includes('AEC') || activeCodes.includes('VAC') || (activeCodes.includes('MN') && !activeCodes.includes('MN1'))
       ? 'sem4'
       : 'sem5';
 
@@ -473,7 +514,7 @@ export function extractRawRowsFromPage(
   if (anchors.length === 0) return [];
 
   const headerStops = words
-    .filter((w) => w.text === 'MJ1-' && w.x0 < 120)
+    .filter((w) => /^MJ-?1-/.test(w.text) && w.x0 < 120)
     .map((w) => w.top);
   const stops = [...headerStops, ...anchors.map((a) => a.top), 100000].sort((a, b) => a - b);
 
@@ -529,15 +570,6 @@ export function extractRawRowsFromPage(
     const batchMatch = batchToken?.text.match(/(\d{4}-\d{2})/);
     const batch = batchMatch ? batchMatch[1] : '';
 
-    const specText = head
-      .filter((w) => w.x0 > 850 && w.x0 < effSpecMaxX)
-      .map((w) => w.text)
-      .join(' ')
-      .toUpperCase();
-    const group = specText.includes('DATA') ? 'Data Science' : 'General';
-    const examTypeRaw = head.find((w) => w.x0 > effExamTypeMinX)?.text ?? 'WHOLE';
-    const examType = formatExamType(examTypeRaw);
-
     const findRowLabel = (prefixes: string[]) =>
       B.find((w) => w.x0 < 75 && prefixes.some((p) => w.text === p || w.text.startsWith(p + ' ')));
 
@@ -548,6 +580,22 @@ export function extractRawRowsFromPage(
 
     if (!extLabel || !intLabel || !totLabel) continue;
     const ey = extLabel.top;
+
+    // Capture multi-line specialization text between anchor row and EXT row
+    const specText = B.filter(
+      (w) => w.x0 > 850 && w.x0 < effSpecMaxX && w.top >= t - 2.5 && w.top < ey - 2,
+    )
+      .sort((u, v) => u.top - v.top || u.x0 - v.x0)
+      .map((w) => w.text)
+      .join(' ')
+      .toUpperCase();
+    const group = specText.includes('ARTIFICIAL')
+      ? 'AI & Data Analytics'
+      : specText.includes('DATA')
+        ? 'Data Science'
+        : 'General';
+    const examTypeRaw = head.find((w) => w.x0 > effExamTypeMinX)?.text ?? 'WHOLE';
+    const examType = formatExamType(examTypeRaw);
 
     // Append wrapped student name lines between anchor row and EXT row (e.g. Seat 8458, 8818)
     const extraNameWords = B.filter(
@@ -800,9 +848,17 @@ export async function parsePdfBuffer(
     return [...r.prefixValues, ...semVals, r.failedSubjects, r.graceMarks];
   });
 
+  const layoutLabel = finalLayout === 'sem2' ? 'Sem 2' : finalLayout === 'sem4' ? 'Sem 4' : 'Sem 5';
+  const layoutSummary =
+    finalLayout === 'sem2'
+      ? 'Sem 2 (7-subject: MJ1, MJ2, MN, MDC, AEC, SEC, VAC)'
+      : finalLayout === 'sem4'
+        ? 'Sem 4 (7-subject: MJ1–MJ3, MN, AEC, SEC, VAC)'
+        : 'Sem 5 (6-subject: MJ1–MJ3, MN1, MN2, SEC)';
+
   const dataset = mapRowsToDataset([groupRow, fieldRow, ...dataMatrix], {
     fileName,
-    sheetName: `PDF ${finalLayout === 'sem4' ? 'Sem 4' : 'Sem 5'} (${pdf.numPages} pages)`,
+    sheetName: `PDF ${layoutLabel} (${pdf.numPages} pages)`,
     fileType: 'pdf',
   });
 
@@ -816,7 +872,7 @@ export async function parsePdfBuffer(
   } else {
     extraIssues.push({
       severity: 'warning',
-      message: `Auto-detected ${finalLayout === 'sem4' ? 'Sem 4 (7-subject: MJ1–MJ3, MN, AEC, SEC, VAC)' : 'Sem 5 (6-subject: MJ1–MJ3, MN1, MN2, SEC)'} layout · converted ${pdf.numPages} pages (${rawRows.length} records). Click "Download CSV" to inspect every cell.`,
+      message: `Auto-detected ${layoutSummary} layout · converted ${pdf.numPages} pages (${rawRows.length} records). Click "Download CSV" to inspect every cell.`,
     });
   }
   dataset.summary.issues = [...extraIssues, ...dataset.summary.issues];

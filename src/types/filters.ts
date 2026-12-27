@@ -90,12 +90,16 @@ export type AppPage =
   | 'risk'
   | 'compare'
   | 'charts'
+  | 'combine'
+  | 'connected_analysis'
   | 'reports';
 
 export interface DrilldownContext {
-  type: 'subject' | 'ext' | 'int' | 'gap' | 'grace' | 'absent';
+  type: 'subject' | 'ext' | 'int' | 'gap' | 'grace' | 'absent' | 'extra';
   subjectCode: string;
   maxMarks?: number;
+  /** Optional connected extra column (e.g. ID, PHONE NO., ENROLLMENT NO, ABC ID, CATEGORY, DIVISION). */
+  extraField?: string;
 }
 
 export interface DrilldownState {
